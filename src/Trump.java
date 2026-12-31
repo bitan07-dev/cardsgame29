@@ -1,9 +1,8 @@
-public class Trump {
+public class Trump extends Card {
     private boolean reverse;
-    private char suite;
     boolean hidden;
     Trump(char suite, boolean reverse) {
-        this.suite = suite;
+        super(suite);
         this.reverse = reverse;
         this.hidden = true;
     }

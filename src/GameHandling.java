@@ -26,13 +26,15 @@ public class GameHandling {
             TerminalHandler.sendAllPlayersPassedMsg();
             return;
         }
-        int[] points = {0,0};
         int[] targets = new int[2];
         int biddersTeam = bid[1]%2;
         targets[biddersTeam] = bid[0];
         targets[1 - biddersTeam] = 29 - bid[0];
         Trump trump = players[bid[1]].setTrump();
-
+        for(int i=0;i<4;i++) {
+            players[(i+currentRound)%4].deal(cards);
+        }
+        Play.play(8,currentRound,trump,players);
     }
     public static void startGame() {
         cards.clear();

@@ -12,18 +12,22 @@ public class TerminalHandler {
         System.out.printf("Enter name of Player %d: ",n+1);
         return scanner.nextLine();
     }
-    public static int retrieveBid(int start, List<Card> cards) {
+    public static void showHand(List<Card> cards) {
         System.out.println("Your hand: ");
-        System.out.printf("%c %c %c %c\n",
-                cards.get(0).getFace(),
-                cards.get(1).getFace(),
-                cards.get(2).getFace(),
-                cards.get(3).getFace());
-        System.out.printf("%c %c %c %c\n",
-                cards.get(0).getSuite(),
-                cards.get(1).getSuite(),
-                cards.get(2).getSuite(),
-                cards.get(3).getSuite());
+        for(int i = 0; i < cards.size(); i++) {
+            System.out.printf(cards.get(i).getFace()+" ");
+        }
+        System.out.println("Your hand: ");
+        for(int i = 0; i < cards.size(); i++) {
+            System.out.printf(cards.get(i).getSuite()+" ");
+        }
+    }
+    public static int chooseOption(List<Card> cards) {
+        showHand(cards);
+        for(int i = 0; i < cards.size(); i++) {}
+    }
+    public static int retrieveBid(int start, List<Card> cards) {
+        showHand(cards);
         System.out.printf("Enter bid(%d-28/P): ",start);
         String in = scanner.nextLine();
         if(in.equals("P")) {

@@ -19,6 +19,9 @@ public class Player {
         hand.addAll(Top4);
         Top4.clear();
     }
+    Card useCard(List<Card> cards) {
+        TerminalHandler.chooseOption(cards);
+    }
     void handClear(List<Card> cards) {
         cards.addAll(hand);
         hand.clear();

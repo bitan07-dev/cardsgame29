@@ -8,6 +8,13 @@ public class Card {
     private final int point;
     private final int priority;
 
+    Card(char Suite) {
+        this.suite = Suite;
+        this.face = '0';
+        this.point = 0;
+        this.priority = 0;
+    }
+
     Card(int n){
         face = faces[n%8];
         suite = suites[n/8];
