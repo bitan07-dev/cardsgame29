@@ -12,15 +12,15 @@ public class Player {
         return name;
     }
     public Trump setTrump() {
-        return TerminalHandler.setTrump();
+        return TerminalHandler.setTrump(hand,name);
     }
     void deal(List<Card> cards) {
         List<Card> Top4 = cards.subList(0,4);
         hand.addAll(Top4);
         Top4.clear();
     }
-    Card useCard(char currSuite, Trump trump,boolean rev,Card[] cards,int startPlayer,int i) {
-        int k = TerminalHandler.chooseOption(hand,currSuite,trump,name,rev,cards,startPlayer,i);
+    Card useCard(char currSuite, Trump trump,boolean rev,Card[] cards,int startPlayer,int i,List<Card> used) {
+        int k = TerminalHandler.chooseOption(hand,currSuite,trump,name,rev,cards,startPlayer,i,used);
         if(k == 8) return trump;
         return hand.remove(k);
     }

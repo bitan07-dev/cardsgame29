@@ -37,11 +37,11 @@ public class GameHandling {
         used.clear();
         if(points[biddersTeam]>=bid[0]) {
             score[biddersTeam]++;
-            TerminalHandler.sendEndMsg(true,biddersTeam,points,score,players);
+            TerminalHandler.sendEndMsg(true,biddersTeam,bid[0],points,score,players);
         }
         else {
             score[biddersTeam]--;
-            TerminalHandler.sendEndMsg(false,biddersTeam,points,score,players);
+            TerminalHandler.sendEndMsg(false,biddersTeam,bid[0],points,score,players);
         }
     }
     public static void startGame() {
