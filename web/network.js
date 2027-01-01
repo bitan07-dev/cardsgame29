@@ -78,9 +78,27 @@
       this.client.publish(topic, JSON.stringify(payload), { qos: 0 });
     }
 
+    ensureMqttLoaded(onReady) {
+      if (typeof mqtt !== 'undefined') {
+        onReady();
+        return;
+      }
+      const existing = document.getElementById('mqtt-sdk-script');
+      if (existing) {
+        existing.addEventListener('load', onReady, { once: true });
+        return;
+      }
+      const s = document.createElement('script');
+      s.id = 'mqtt-sdk-script';
+      s.src = 'https://cdn.jsdelivr.net/npm/mqtt@5.18.1/dist/mqtt.min.js';
+      s.onload = onReady;
+      s.onerror = () => this.cb.onError('Could not load online network SDK. Check your internet.');
+      document.head.appendChild(s);
+    }
+
     connectBroker(onConnected, attempt = 0) {
       if (typeof mqtt === 'undefined') {
-        this.cb.onError('Network library failed to load. Refresh and check your internet.');
+        this.ensureMqttLoaded(() => this.connectBroker(onConnected, attempt));
         return;
       }
       const url = BROKERS[attempt % BROKERS.length];

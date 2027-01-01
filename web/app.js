@@ -412,16 +412,6 @@
 
     if (state.phase === 'SET_TRUMP') {
       bar.classList.remove('hidden');
-      const label = document.createElement('span');
-      label.className = 'action-label';
-      label.textContent = 'Set Trump:';
-      bar.appendChild(label);
-
-      const revToggle = document.createElement('label');
-      revToggle.style.cssText = 'display:flex;align-items:center;gap:5px;font-size:13px;margin-right:6px;cursor:pointer;';
-      revToggle.innerHTML = '<input type="checkbox" id="chk-reverse" /> Reverse';
-      bar.appendChild(revToggle);
-
       const options = [
         { code: 'S', text: '♠ Spades', cls: 'secondary' },
         { code: 'H', text: '♥ Hearts', cls: 'secondary suit-red' },
@@ -430,17 +420,46 @@
         { code: 'J', text: '🃏 No Trump (J)', cls: 'secondary' },
         { code: '7', text: '🔒 7th Card', cls: 'primary' },
       ];
-      options.forEach((o) => {
-        const b = document.createElement('button');
-        b.className = `btn ${o.cls} small`;
-        b.textContent = o.text;
-        b.title = o.code === '7' ? '7th card dealt becomes your private trump (no reverse)' : '';
-        b.onclick = () => {
-          const rev = o.code === '7' ? false : $('chk-reverse').checked;
-          dispatchAction({ type: 'SET_TRUMP', suite: o.code, reverse: rev });
-        };
-        bar.appendChild(b);
-      });
+
+      const renderSuitStep = () => {
+        bar.innerHTML = '<span class="action-label">Choose Trump:</span>';
+        options.forEach((o) => {
+          const b = document.createElement('button');
+          b.className = `btn ${o.cls} small`;
+          b.textContent = o.text;
+          b.onclick = () => {
+            if (o.code === '7') {
+              dispatchAction({ type: 'SET_TRUMP', suite: '7', reverse: false });
+            } else {
+              renderOrderStep(o);
+            }
+          };
+          bar.appendChild(b);
+        });
+      };
+
+      const renderOrderStep = (chosen) => {
+        bar.innerHTML = `<span class="action-label">${chosen.text} — Pick Order:</span>`;
+
+        const btnNormal = document.createElement('button');
+        btnNormal.className = 'btn primary small';
+        btnNormal.textContent = '✓ Normal (J High)';
+        btnNormal.onclick = () => dispatchAction({ type: 'SET_TRUMP', suite: chosen.code, reverse: false });
+
+        const btnRev = document.createElement('button');
+        btnRev.className = 'btn danger small';
+        btnRev.textContent = '🔄 Reverse (7 High)';
+        btnRev.onclick = () => dispatchAction({ type: 'SET_TRUMP', suite: chosen.code, reverse: true });
+
+        const btnBack = document.createElement('button');
+        btnBack.className = 'btn ghost small';
+        btnBack.textContent = '← Back';
+        btnBack.onclick = renderSuitStep;
+
+        bar.append(btnNormal, btnRev, btnBack);
+      };
+
+      renderSuitStep();
       return;
     }
 
