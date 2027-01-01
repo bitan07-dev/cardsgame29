@@ -1,5 +1,6 @@
 import java.lang.Math;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class GameHandling {
@@ -26,21 +27,29 @@ public class GameHandling {
             TerminalHandler.sendAllPlayersPassedMsg();
             return;
         }
-        int[] targets = new int[2];
         int biddersTeam = bid[1]%2;
-        targets[biddersTeam] = bid[0];
-        targets[1 - biddersTeam] = 29 - bid[0];
         Trump trump = players[bid[1]].setTrump();
         for(int i=0;i<4;i++) {
             players[(i+currentRound)%4].deal(cards);
         }
-        Play.play(8,currentRound,trump,players);
+        int[] points = Play.play(8,currentRound%4,trump,players,used);
+        cards.addAll(used);
+        used.clear();
+        if(points[biddersTeam]>=bid[0]) {
+            score[biddersTeam]++;
+            TerminalHandler.sendEndMsg(true,biddersTeam,points,score,players);
+        }
+        else {
+            score[biddersTeam]--;
+            TerminalHandler.sendEndMsg(false,biddersTeam,points,score,players);
+        }
     }
     public static void startGame() {
         cards.clear();
         for(int i=0;i<32;i++) {
             cards.add(new Card(i));
         }
+        Collections.shuffle(cards);
         for(int i=0;i<4;i++){
             players[i]=new Player(TerminalHandler.retrieveName(i));
         }

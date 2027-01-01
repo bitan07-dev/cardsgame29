@@ -12,22 +12,71 @@ public class TerminalHandler {
         System.out.printf("Enter name of Player %d: ",n+1);
         return scanner.nextLine();
     }
-    public static void showHand(List<Card> cards) {
-        System.out.println("Your hand: ");
-        for(int i = 0; i < cards.size(); i++) {
-            System.out.printf(cards.get(i).getFace()+" ");
-        }
-        System.out.println("Your hand: ");
-        for(int i = 0; i < cards.size(); i++) {
-            System.out.printf(cards.get(i).getSuite()+" ");
-        }
+    public static void sendEndMsg(boolean win,int bidders, int[] points,int[] scores, Player[] players) {
+        System.out.println("Team "+bidders+"("+players[bidders].getName()+","+players[2+bidders]+(win?") won ":") lost ")+"with points "+points[bidders]+":"+points[1-bidders]);
+        System.out.println("Current score - 0->"+scores[0]+":"+scores[1]+"<-1");
     }
-    public static int chooseOption(List<Card> cards) {
-        showHand(cards);
-        for(int i = 0; i < cards.size(); i++) {}
+    public static void sendWinMsg(Player winner) {
+        System.out.println("Hand won by "+winner.getName());
     }
-    public static int retrieveBid(int start, List<Card> cards) {
-        showHand(cards);
+    public static void showCards(List<Card> cards,String s) {
+        System.out.println(s);
+        for (Card card : cards) {
+            System.out.printf(card.getFace() + " ");
+        }
+        System.out.println();
+        for (Card card : cards) {
+            System.out.printf(card.getSuite() + " ");
+        }
+        System.out.println();
+    }
+    public static int chooseOption(List<Card> hand,char firstPlay,Trump trump,String name) {
+        boolean noMatch = (firstPlay != 'N');
+        int choice = -1;
+        showCards(hand,"Your ("+name+") hand: ");
+        for(int i = 0; i < hand.size() && noMatch; i++) {
+            noMatch = (firstPlay != hand.get(i).getSuite());
+        }
+        for(int i = 0; i < hand.size(); i++) {
+            if (firstPlay == 'N' ||noMatch || hand.get(i).getSuite() == firstPlay) {
+                System.out.print(i+" ");
+            }
+            else {
+                System.out.print("  ");
+            }
+        }
+        System.out.println();
+        if(!trump.checkHidden()) {
+            System.out.println("The trump is:");
+            System.out.printf("%c\t%s\n",trump.getSuite(),trump.getReverse()?"Reversed":"Not Reversed");
+        }
+        if(noMatch && trump.checkHidden()) {
+            System.out.println("Enter T for Trump");
+        }
+        while(choice==-1) {
+            System.out.print("Enter choice("+0+"-"+(hand.size()-1)+" or T): ");
+            String in = scanner.nextLine();
+            if(in.equals("T")) {
+                if(noMatch && trump.checkHidden()) {
+                    choice = 8;
+                }
+                else{
+                    System.out.println("Trump invalid in this move");
+                }
+                continue;
+            }
+            int k = Integer.parseInt(in);
+            if(firstPlay=='N' || noMatch || hand.get(k).getSuite()==firstPlay) {
+                choice = k;
+            }
+            else {
+                System.out.println("Invalid choice");
+            }
+        }
+        return choice;
+    }
+    public static int retrieveBid(int start, List<Card> cards, String name) {
+        showCards(cards,"Your ("+name+") hand: ");
         System.out.printf("Enter bid(%d-28/P): ",start);
         String in = scanner.nextLine();
         if(in.equals("P")) {
@@ -41,7 +90,7 @@ public class TerminalHandler {
     public static Trump setTrump() {
         System.out.print("Set your suite(S/D/H/C): ");
         char s = scanner.nextLine().charAt(0);
-        System.out.print("Set reverse(Y/n)");
+        System.out.print("Set reverse(Y/n): ");
         char r = scanner.nextLine().charAt(0);
         if(r == 'Y' || r == 'y') {
             return new Trump(s,true);

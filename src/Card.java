@@ -19,7 +19,7 @@ public class Card {
         face = faces[n%8];
         suite = suites[n/8];
         point = points[n%8];
-        priority = n%8;
+        priority = 7 - n%8;
     }
 
     public char getFace() {

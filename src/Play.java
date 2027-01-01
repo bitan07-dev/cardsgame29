@@ -1,17 +1,39 @@
+import java.util.Arrays;
+import java.util.List;
+
 public class Play {
     static int[] points = {0,0};
-    public static int[] play(int playsLeft,int startPlayer,Trump trump,Player[] players) {
+    public static int[] play(int playsLeft,int startPlayer,Trump trump,Player[] players, List<Card> used) {
         if(playsLeft < 1) {
-            return points;
+            int[] temp = Arrays.copyOf(points,2);
+            points[0] = points[1] = 0;
+            return temp;
         }
+        int winner = startPlayer;
+        char currentSuite = 'N';
         Card[] cards = new Card[4];
-        for (int i = 0; i < 4; i++) {
-            int currentPlayer = (startPlayer+i)%4;
-            cards[currentPlayer] = players[currentPlayer].useCard();
+        boolean temp = trump.getReverse();
+        try {
+            for (int i = 0; i < 4; i++) {
+                int currentPlayer = (startPlayer+i)%4;
+                cards[currentPlayer] = players[currentPlayer].useCard(currentSuite,trump);
+                if(cards[currentPlayer] == trump) {
+                    trump.setReverse(false);
+                    trump.openTrump();
+                    cards[currentPlayer] = players[currentPlayer].useCard(trump.getSuite(),trump);
+                }
+                if(i > 0) winner = Decider.selectWinner(cards,winner,currentPlayer,trump);
+                else currentSuite = cards[startPlayer].getSuite();
+            }
+        }
+        finally {
+            trump.setReverse(temp);
         }
         for(int i = 0; i < 4; i++) {
-
+            used.add(cards[i]);
+            points[winner%2] += cards[i].getPoint();
         }
-        return play(playsLeft-1,winner,trump,players);
+        TerminalHandler.sendWinMsg(players[winner]);
+        return play(playsLeft-1,winner,trump,players,used);
     }
 }

@@ -3,7 +3,7 @@ import java.util.List;
 
 public class Player {
     private final String name;
-    private List<Card> hand;
+    private final List<Card> hand;
     Player(String name){
         this.name = name;
         hand = new ArrayList<>();
@@ -19,14 +19,16 @@ public class Player {
         hand.addAll(Top4);
         Top4.clear();
     }
-    Card useCard(List<Card> cards) {
-        TerminalHandler.chooseOption(cards);
+    Card useCard(char currSuite, Trump trump) {
+        int k = TerminalHandler.chooseOption(hand,currSuite,trump,name);
+        if(k == 8) return trump;
+        return hand.remove(k);
     }
     void handClear(List<Card> cards) {
         cards.addAll(hand);
         hand.clear();
     }
     int bid(int start) {
-        return TerminalHandler.retrieveBid(start,hand);
+        return TerminalHandler.retrieveBid(start,hand,name);
     }
 }

@@ -5,7 +5,7 @@ import java.util.Random;
 public class DeckOps {
     static Random rand = new Random();
     public static void cutAdd(List<Card> cards) {
-        int n = 32;
+        int n = cards.size();
         int a = rand.nextInt(n);
         int b = rand.nextInt(n);
         if (a > b) {
