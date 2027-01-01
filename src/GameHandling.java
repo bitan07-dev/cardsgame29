@@ -47,6 +47,10 @@ public class GameHandling {
         for(int i=0;i<4;i++) {
             players[(i+currentRound)%4].deal(cards);
         }
+        if (trump.isSeventhCard()) {
+            Card seventh = players[bid[1]].getCard(6);
+            trump.setSeventhCard(seventh, bid[1]);
+        }
         for(Player p : players) {
             if(p.isInvalidHand()) {
                 stop = true;
@@ -59,6 +63,20 @@ public class GameHandling {
             }
             ui.sendInvalidRoundMsg();
             return;
+        }
+        if (!trump.isNoTrump()) {
+            int trumpCount = players[bid[1]].countSuite(trump.getSuite());
+            if ((!trump.isSeventhCard() && trumpCount == 0)
+                    || (trump.isSeventhCard() && trumpCount <= 1)) {
+                for (int i = 0; i < 4; i++) {
+                    players[(i + currentRound) % 4].handClear(cards);
+                }
+                ui.sendNoTrumpSuiteCancelMsg(players[bid[1]], trump.isSeventhCard());
+                return;
+            }
+        }
+        if (trump.isSeventhCard()) {
+            ui.sendSeventhCardMsg(players[bid[1]], trump.getLockedCard());
         }
         int multiplier = 1;
         int defendingTeam = 1 - biddersTeam;

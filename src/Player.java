@@ -55,4 +55,19 @@ public class Player {
         }
         return hasK && hasQ;
     }
+    Card getCard(int index) {
+        return hand.get(index);
+    }
+    int handSize() {
+        return hand.size();
+    }
+    int countSuite(char suite) {
+        int count = 0;
+        for (Card c : hand) {
+            if (c.getSuite() == suite) {
+                count++;
+            }
+        }
+        return count;
+    }
 }

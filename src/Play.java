@@ -12,6 +12,12 @@ public class Play {
             try {
                 for (int i = 0; i < 4; i++) {
                     int currentPlayer = (startPlayer + i) % 4;
+                    if (trump.isSeventhCard() && trump.checkHidden()
+                            && currentPlayer == trump.getBidderIndex()
+                            && players[currentPlayer].handSize() == 1) {
+                        trump.setReverse(false);
+                        trump.openTrump();
+                    }
                     cards[currentPlayer] = players[currentPlayer].useCard(ui,currentSuite, trump, rev, cards, startPlayer, i, used);
                     if (cards[currentPlayer] == trump) {
                         trump.setReverse(false);

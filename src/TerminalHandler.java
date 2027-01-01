@@ -53,14 +53,18 @@ public class TerminalHandler implements GameUI {
     }
     public int chooseOption(List<Card> hand, char firstPlay, Trump trump, String name,
                             boolean rev, Card[] cards, int startPlayer, int n, List<Card> used) {
+        Card lockedCard = trump.getLockedCard();
         boolean noMatch = (firstPlay != 'N');
         int choice = -1;
         showCards(hand,"Your ("+name+") hand: ");
         for(int i = 0; i < hand.size() && noMatch; i++) {
-            noMatch = (firstPlay != hand.get(i).getSuite());
+            if (hand.get(i) != lockedCard && firstPlay == hand.get(i).getSuite()) {
+                noMatch = false;
+                break;
+            }
         }
         for(int i = 0; i < hand.size(); i++) {
-            if (firstPlay == 'N' ||noMatch || hand.get(i).getSuite() == firstPlay) {
+            if (hand.get(i) != lockedCard && (firstPlay == 'N' || noMatch || hand.get(i).getSuite() == firstPlay)) {
                 System.out.print(" "+i+"   ");
             }
             else {
@@ -82,6 +86,9 @@ public class TerminalHandler implements GameUI {
         }
         if(used.size()>=4) {
             System.out.println("Enter L for Last hand");
+        }
+        if(lockedCard != null && hand.contains(lockedCard)) {
+            System.out.println("Your 7th card (" + lockedCard + ") is locked until trump is revealed");
         }
         if(noMatch && trump.checkHidden()) {
             System.out.println("Enter T for Trump");
@@ -114,7 +121,8 @@ public class TerminalHandler implements GameUI {
             }
             try {
                 int k = Integer.parseInt(in);
-                if(k>=0 && k<hand.size() && (firstPlay=='N' || noMatch || hand.get(k).getSuite()==firstPlay)) {
+                if(k>=0 && k<hand.size() && hand.get(k) != lockedCard
+                        && (firstPlay=='N' || noMatch || hand.get(k).getSuite()==firstPlay)) {
                     choice = k;
                 }
                 else {
@@ -159,14 +167,27 @@ public class TerminalHandler implements GameUI {
         System.out.println("Game invalid since one player has no point cards or has all jacks or has all same suite cards");
     }
 
+    public void sendNoTrumpSuiteCancelMsg(Player bidder, boolean isSeventhCard) {
+        if (isSeventhCard) {
+            System.out.println("Round cancelled: " + bidder.getName() + "'s 7th card is their only card of the trump suite");
+        } else {
+            System.out.println("Round cancelled: " + bidder.getName() + " has no cards of the trump suite");
+        }
+    }
+
+    public void sendSeventhCardMsg(Player bidder, Card seventhCard) {
+        System.out.println("[" + bidder.getName() + " only] Your 7th card trump is: " + seventhCard
+                + " - locked until trump is revealed");
+    }
+
     public Trump setTrump(List<Card> cards, String name) {
         char s;
         showCards(cards,"Your ("+name+") hand: ");
         while(true) {
-            System.out.print("Set your suite(S/D/H/C/J for No Trump): ");
+            System.out.print("Set your suite(S/D/H/C/J for No Trump/7 for 7th Card): ");
             try {
                 s = scanner.nextLine().toUpperCase().charAt(0);
-                if(s=='S' || s=='D' || s=='H' || s=='C' || s=='J') {
+                if(s=='S' || s=='D' || s=='H' || s=='C' || s=='J' || s=='7') {
                     break;
                 }
                 System.out.println("Invalid input");
@@ -174,6 +195,9 @@ public class TerminalHandler implements GameUI {
             catch(Exception e) {
                 System.out.println("Invalid choice");
             }
+        }
+        if (s == '7') {
+            return new Trump(s, false);
         }
         while(true) {
             System.out.print("Set reverse(Y/n): ");

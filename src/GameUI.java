@@ -18,6 +18,10 @@ public interface GameUI {
 
     void sendInvalidRoundMsg();
 
+    void sendNoTrumpSuiteCancelMsg(Player bidder, boolean isSeventhCard);
+
+    void sendSeventhCardMsg(Player bidder, Card seventhCard);
+
     void sendWinMsg(Player winner);
 
     void sendPairMsg(Player player, char trumpSuite);
