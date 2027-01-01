@@ -45,6 +45,9 @@ public class Player {
     boolean askDouble(GameUI ui, int nextStake, int bid) {
         return ui.askDouble(nextStake, hand, name, bid);
     }
+    int askSingleHand(GameUI ui) {
+        return ui.askSingleHand(hand, name);
+    }
     boolean hasPair(char trumpSuite) {
         boolean hasK = false, hasQ = false;
         for (Card c : hand) {

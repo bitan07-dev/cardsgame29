@@ -78,6 +78,33 @@ public class GameHandling {
         if (trump.isSeventhCard()) {
             ui.sendSeventhCardMsg(players[bid[1]], trump.getLockedCard());
         }
+        int singlePlayer = -1;
+        boolean singleReverse = false;
+        for (int i = 0; i < 4; i++) {
+            int idx = (currentRound + i) % 4;
+            int mode = players[idx].askSingleHand(ui);
+            if (mode != 0) {
+                singlePlayer = idx;
+                singleReverse = (mode == 2);
+                break;
+            }
+        }
+        if (singlePlayer != -1) {
+            boolean won = Play.playSingleHand(ui, singlePlayer, singleReverse, players, used);
+            for (int i = 0; i < 4; i++) {
+                players[i].handClear(cards);
+            }
+            cards.addAll(used);
+            used.clear();
+            int team = singlePlayer % 2;
+            if (won) {
+                score[team] += 3;
+            } else {
+                score[team] -= 3;
+            }
+            ui.sendSingleHandEndMsg(won, singleReverse, players[singlePlayer], score, players);
+            return;
+        }
         int multiplier = 1;
         int defendingTeam = 1 - biddersTeam;
         if (players[defendingTeam].askDouble(ui, 2, bid[0])

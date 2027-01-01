@@ -11,6 +11,8 @@ public interface GameUI {
 
     boolean askDouble(int nextStake, List<Card> hand, String name, int bid);
 
+    int askSingleHand(List<Card> hand, String name);
+
     int chooseOption(List<Card> hand, char firstPlay, Trump trump, String name,
                      boolean rev, Card[] cards, int startPlayer, int n, List<Card> used, Card winningCard);
 
@@ -27,6 +29,8 @@ public interface GameUI {
     void sendPairMsg(Player player, char trumpSuite);
 
     void sendEndMsg(boolean win, int bidders, int target, int[] points, int[] scores, Player[] players);
+
+    void sendSingleHandEndMsg(boolean win, boolean reverse, Player singlePlayer, int[] scores, Player[] players);
 
     void sendGameOverMsg(int winningTeam, int[] scores, Player[] players, int roundsPlayed);
 }

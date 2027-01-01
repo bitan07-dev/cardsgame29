@@ -55,4 +55,45 @@ public class Play {
         points[0] = points[1] = 0;
         return temp;
     }
+
+    public static boolean playSingleHand(GameUI ui, int singlePlayer, boolean reverse, Player[] players, List<Card> used) {
+        Trump noTrump = new Trump('J', reverse);
+        noTrump.openTrump();
+        int partner = (singlePlayer + 2) % 4;
+        int startPlayer = singlePlayer;
+
+        for (int j = 0; j < 8; j++) {
+            int winner = startPlayer;
+            char currentSuite = 'N';
+            Card[] cards = new Card[4];
+            int playedCount = 0;
+
+            for (int i = 0; i < 4; i++) {
+                int currentPlayer = (startPlayer + i) % 4;
+                if (currentPlayer == partner) continue;
+
+                Card winningCard = (playedCount > 0) ? cards[winner] : null;
+                cards[currentPlayer] = players[currentPlayer].useCard(
+                        ui, currentSuite, noTrump, reverse, cards, startPlayer, playedCount, used, winningCard);
+                if (playedCount == 0) {
+                    currentSuite = cards[currentPlayer].getSuite();
+                    winner = currentPlayer;
+                } else {
+                    winner = Decider.selectWinner(cards, winner, currentPlayer, noTrump);
+                }
+                playedCount++;
+            }
+
+            for (int i = 0; i < 4; i++) {
+                if (cards[i] != null) used.add(cards[i]);
+            }
+            ui.sendWinMsg(players[winner]);
+
+            if (winner != singlePlayer) {
+                return false;
+            }
+            startPlayer = winner;
+        }
+        return true;
+    }
 }

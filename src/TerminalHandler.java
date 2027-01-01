@@ -266,4 +266,33 @@ public class TerminalHandler implements GameUI {
             }
         }
     }
+    public int askSingleHand(List<Card> hand, String name) {
+        showCards(hand, "Your (" + name + ") hand: ");
+        while (true) {
+            System.out.print("Do you want to play Single Hand (win all 8 tricks for 3 points)? (Y/n): ");
+            String in = scanner.nextLine().trim();
+            if (in.equalsIgnoreCase("N")) {
+                return 0;
+            } else if (in.equalsIgnoreCase("Y")) {
+                while (true) {
+                    System.out.print("Reverse Single Hand? (Y/n): ");
+                    String r = scanner.nextLine().trim();
+                    if (r.equalsIgnoreCase("Y")) {
+                        return 2;
+                    } else if (r.equalsIgnoreCase("N")) {
+                        return 1;
+                    } else {
+                        System.out.println("Invalid input. Try again.");
+                    }
+                }
+            } else {
+                System.out.println("Invalid input. Try again.");
+            }
+        }
+    }
+    public void sendSingleHandEndMsg(boolean win, boolean reverse, Player singlePlayer, int[] scores, Player[] players) {
+        String label = reverse ? "Reverse Single Hand" : "Single Hand";
+        System.out.println(singlePlayer.getName() + (win ? " won " : " lost ") + label + " (3 points)!");
+        System.out.println("Current score - (0)->" + scores[0] + ":" + scores[1] + "<-(1)");
+    }
 }
