@@ -27,10 +27,6 @@ public class Card {
         return face + "(" + suite + ")";
     }
 
-    public char getFace() {
-        return face;
-    }
-
     public char getSuite() {
         return suite;
     }
