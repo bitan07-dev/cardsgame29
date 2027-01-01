@@ -60,21 +60,20 @@ public class Play {
         Trump noTrump = new Trump('J', reverse);
         noTrump.openTrump();
         int partner = (singlePlayer + 2) % 4;
-        int startPlayer = singlePlayer;
 
         for (int j = 0; j < 8; j++) {
-            int winner = startPlayer;
+            int winner = singlePlayer;
             char currentSuite = 'N';
             Card[] cards = new Card[4];
             int playedCount = 0;
 
             for (int i = 0; i < 4; i++) {
-                int currentPlayer = (startPlayer + i) % 4;
+                int currentPlayer = (singlePlayer + i) % 4;
                 if (currentPlayer == partner) continue;
 
                 Card winningCard = (playedCount > 0) ? cards[winner] : null;
                 cards[currentPlayer] = players[currentPlayer].useCard(
-                        ui, currentSuite, noTrump, reverse, cards, startPlayer, playedCount, List.of(), winningCard);
+                        ui, currentSuite, noTrump, reverse, cards, singlePlayer, playedCount, List.of(), winningCard);
                 if (playedCount == 0) {
                     currentSuite = cards[currentPlayer].getSuite();
                     winner = currentPlayer;

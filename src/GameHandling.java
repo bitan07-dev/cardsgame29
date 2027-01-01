@@ -49,7 +49,7 @@ public class GameHandling {
             players[(i+currentRound)%4].deal(cards);
         }
         if (trump.isSeventhCard()) {
-            Card seventh = players[bid[1]].getCard(6);
+            Card seventh = players[bid[1]].getSeventhCard();
             trump.setSeventhCard(seventh, bid[1]);
         }
         for(Player p : players) {

@@ -468,10 +468,9 @@
       if (names.some((n) => !n)) return;
       engine = new Card29Engine(
         names,
-        () => network.broadcastStates(engine),
+        (eng) => network.broadcastStates(eng),
         (msg) => network.broadcastToast(msg)
       );
-      network.broadcastStates(engine);
     };
 
     $('btn-local-demo').onclick = () => {
@@ -480,17 +479,14 @@
       mySeat = 0;
       engine = new Card29Engine(
         [p1, 'Player 2', 'Player 3', 'Player 4'],
-        () => {
-          // Auto-follow active player in local demo so you can test smoothly
-          if (engine.activePlayer >= 0 && engine.phase !== 'ROUND_END' && engine.phase !== 'MATCH_OVER') {
-            mySeat = engine.activePlayer;
+        (eng) => {
+          if (eng.activePlayer >= 0 && eng.phase !== 'ROUND_END' && eng.phase !== 'MATCH_OVER') {
+            mySeat = eng.activePlayer;
           }
-          renderState(engine.getStateForSeat(mySeat));
+          renderState(eng.getStateForSeat(mySeat));
         },
         (msg) => showToast(msg)
       );
-      mySeat = engine.activePlayer;
-      renderState(engine.getStateForSeat(mySeat));
     };
 
     $('btn-last-hand').onclick = () => {

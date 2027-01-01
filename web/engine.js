@@ -113,7 +113,7 @@
 
     emit(toastMsg) {
       if (toastMsg) this.onToast(toastMsg);
-      this.onUpdate();
+      this.onUpdate(this);
     }
 
     startRound() {
