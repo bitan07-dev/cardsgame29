@@ -561,6 +561,10 @@
     network = new RoomNetwork({
       onRoomReady(code, seat, seats, isHost) {
         clearLobbyError();
+        $('btn-create-room').disabled = false;
+        $('btn-create-room').textContent = 'Create Online Room';
+        $('btn-join-room').disabled = false;
+        $('btn-join-room').textContent = 'Join';
         mySeat = seat;
         $('lobby-setup').classList.add('hidden');
         $('lobby-waiting').classList.remove('hidden');
@@ -577,6 +581,10 @@
         showToast(msg);
       },
       onError(msg) {
+        $('btn-create-room').disabled = false;
+        $('btn-create-room').textContent = 'Create Online Room';
+        $('btn-join-room').disabled = false;
+        $('btn-join-room').textContent = 'Join';
         showLobbyError(msg);
         showToast(msg);
       },
@@ -588,6 +596,8 @@
     $('btn-create-room').onclick = () => {
       clearLobbyError();
       const name = $('player-name').value.trim() || 'Player 1';
+      $('btn-create-room').disabled = true;
+      $('btn-create-room').textContent = 'Creating...';
       mode = 'ONLINE';
       network.createRoom(name);
     };
@@ -597,6 +607,8 @@
       const name = $('player-name').value.trim() || 'Player';
       const code = $('room-code-input').value.trim();
       if (!code) return showLobbyError('Enter a room code to join.');
+      $('btn-join-room').disabled = true;
+      $('btn-join-room').textContent = 'Joining...';
       mode = 'ONLINE';
       network.joinRoom(code, name);
     };
