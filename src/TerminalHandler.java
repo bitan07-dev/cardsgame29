@@ -31,6 +31,9 @@ public class TerminalHandler implements GameUI {
     public void sendWinMsg(Player winner) {
         System.out.println("Hand won by "+winner.getName());
     }
+    public void sendPairMsg(Player player, char trumpSuite) {
+        System.out.println(player.getName() + " revealed the Pair (K+Q) of trump (" + trumpSuite + ")!");
+    }
     public static void showCards(List<Card> cards,String s) {
         System.out.println(s);
         for (Card card : cards) {

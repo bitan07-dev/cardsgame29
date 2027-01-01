@@ -74,18 +74,34 @@ public class GameHandling {
                 }
             }
         }
-        int[] points = Play.play(ui,currentRound%4,trump,players,used,hands);
+        int pairHolder = -1;
+        for (int i = 0; i < 4; i++) {
+            if (players[i].hasPair(trump.getSuite())) {
+                pairHolder = i;
+                break;
+            }
+        }
+        int[] pairTeam = {-1};
+        int[] points = Play.play(ui,currentRound%4,trump,players,used,hands,pairHolder,pairTeam);
         cards.addAll(used);
         used.clear();
-        if(points[biddersTeam]>=bid[0]) {
+        int target = bid[0];
+        if (pairTeam[0] != -1 && hands[pairTeam[0]] > 0) {
+            if (pairTeam[0] == biddersTeam) {
+                target = Math.max(16, target - 4);
+            } else {
+                target = Math.min(28, target + 4);
+            }
+        }
+        if(points[biddersTeam]>=target) {
             score[biddersTeam] += multiplier;
             if(hands[biddersTeam]==8) score[biddersTeam]++;
-            ui.sendEndMsg(true,biddersTeam,bid[0],points,score,players);
+            ui.sendEndMsg(true,biddersTeam,target,points,score,players);
         }
         else {
             score[biddersTeam] -= multiplier;
             if(hands[biddersTeam]==0) score[biddersTeam]--;
-            ui.sendEndMsg(false,biddersTeam,bid[0],points,score,players);
+            ui.sendEndMsg(false,biddersTeam,target,points,score,players);
         }
     }
     public static void startGame(GameUI ui) {

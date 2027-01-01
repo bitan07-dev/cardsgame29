@@ -45,4 +45,14 @@ public class Player {
     boolean askDouble(GameUI ui, int nextStake, int bid) {
         return ui.askDouble(nextStake, hand, name, bid);
     }
+    boolean hasPair(char trumpSuite) {
+        boolean hasK = false, hasQ = false;
+        for (Card c : hand) {
+            if (c.getSuite() == trumpSuite) {
+                if (c.getPriority() == 3) hasK = true; // K
+                if (c.getPriority() == 2) hasQ = true; // Q
+            }
+        }
+        return hasK && hasQ;
+    }
 }

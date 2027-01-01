@@ -20,5 +20,7 @@ public interface GameUI {
 
     void sendWinMsg(Player winner);
 
+    void sendPairMsg(Player player, char trumpSuite);
+
     void sendEndMsg(boolean win, int bidders, int target, int[] points, int[] scores, Player[] players);
 }

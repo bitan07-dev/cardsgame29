@@ -3,7 +3,7 @@ import java.util.List;
 
 public class Play {
     static int[] points = {0,0};
-    public static int[] play(GameUI ui,int startPlayer,Trump trump,Player[] players, List<Card> used,int[] hands) {
+    public static int[] play(GameUI ui,int startPlayer,Trump trump,Player[] players, List<Card> used,int[] hands,int pairHolder,int[] pairTeam) {
         for (int j = 0; j < 8; j++) {
             int winner = startPlayer;
             char currentSuite = 'N';
@@ -17,6 +17,18 @@ public class Play {
                         trump.setReverse(false);
                         trump.openTrump();
                         cards[currentPlayer] = players[currentPlayer].useCard(ui,trump.getSuite(), trump, rev, cards, startPlayer, i, used);
+                    }
+                    if (currentPlayer == pairHolder && pairTeam[0] == -1
+                            && cards[currentPlayer].getSuite() == trump.getSuite()) {
+                        int prio = cards[currentPlayer].getPriority();
+                        if (prio == 3 || prio == 2) {
+                            if (trump.checkHidden()) {
+                                pairHolder = -1;
+                            } else {
+                                pairTeam[0] = currentPlayer % 2;
+                                ui.sendPairMsg(players[currentPlayer], trump.getSuite());
+                            }
+                        }
                     }
                     if (i > 0) winner = Decider.selectWinner(cards, winner, currentPlayer, trump);
                     else currentSuite = cards[startPlayer].getSuite();
