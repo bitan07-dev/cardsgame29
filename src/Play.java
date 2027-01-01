@@ -3,7 +3,7 @@ import java.util.List;
 
 public class Play {
     static int[] points = {0,0};
-    public static int[] play(int playsLeft,int startPlayer,Trump trump,Player[] players, List<Card> used) {
+    public static int[] play(int playsLeft,int startPlayer,Trump trump,Player[] players, List<Card> used,int[] hands) {
         if(playsLeft < 1) {
             int[] temp = Arrays.copyOf(points,2);
             points[0] = points[1] = 0;
@@ -29,6 +29,7 @@ public class Play {
         finally {
             trump.setReverse(rev);
         }
+        hands[winner%2]++;
         for(int i = 0; i < 4; i++) {
             used.add(cards[i]);
             points[winner%2] += cards[i].getPoint();

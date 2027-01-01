@@ -20,6 +20,7 @@ public class GameHandling {
         }
         List<Card> used = new ArrayList<>();
         int[] bid = Bidder.bidding(players,currentRound);
+        int[] hands = {0,0};
         if(bid[0]==0) {
             for(int i=0;i<4;i++) {
                 players[(i+currentRound)%4].handClear(cards);
@@ -32,15 +33,17 @@ public class GameHandling {
         for(int i=0;i<4;i++) {
             players[(i+currentRound)%4].deal(cards);
         }
-        int[] points = Play.play(8,currentRound%4,trump,players,used);
+        int[] points = Play.play(8,currentRound%4,trump,players,used,hands);
         cards.addAll(used);
         used.clear();
         if(points[biddersTeam]>=bid[0]) {
             score[biddersTeam]++;
+            if(hands[biddersTeam]==8) score[biddersTeam]++;
             TerminalHandler.sendEndMsg(true,biddersTeam,bid[0],points,score,players);
         }
         else {
             score[biddersTeam]--;
+            if(hands[biddersTeam]==0) score[biddersTeam]--;
             TerminalHandler.sendEndMsg(false,biddersTeam,bid[0],points,score,players);
         }
     }
