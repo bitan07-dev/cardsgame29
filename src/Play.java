@@ -74,7 +74,7 @@ public class Play {
 
                 Card winningCard = (playedCount > 0) ? cards[winner] : null;
                 cards[currentPlayer] = players[currentPlayer].useCard(
-                        ui, currentSuite, noTrump, reverse, cards, startPlayer, playedCount, used, winningCard);
+                        ui, currentSuite, noTrump, reverse, cards, startPlayer, playedCount, List.of(), winningCard);
                 if (playedCount == 0) {
                     currentSuite = cards[currentPlayer].getSuite();
                     winner = currentPlayer;
@@ -92,7 +92,6 @@ public class Play {
             if (winner != singlePlayer) {
                 return false;
             }
-            startPlayer = winner;
         }
         return true;
     }
