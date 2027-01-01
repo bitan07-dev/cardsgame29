@@ -75,10 +75,12 @@ public class GameHandling {
             }
         }
         int pairHolder = -1;
-        for (int i = 0; i < 4; i++) {
-            if (players[i].hasPair(trump.getSuite())) {
-                pairHolder = i;
-                break;
+        if (!trump.isNoTrump()) {
+            for (int i = 0; i < 4; i++) {
+                if (players[i].hasPair(trump.getSuite())) {
+                    pairHolder = i;
+                    break;
+                }
             }
         }
         int[] pairTeam = {-1};

@@ -18,4 +18,7 @@ public class Trump extends Card {
     boolean getReverse() {
         return reverse;
     }
+    boolean isNoTrump() {
+        return getSuite() == 'J';
+    }
 }

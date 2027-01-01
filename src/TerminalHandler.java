@@ -67,7 +67,8 @@ public class TerminalHandler implements GameUI {
         }
         if(!trump.checkHidden()) {
             System.out.print("The trump is: ");
-            System.out.printf("%c\t%s\n",trump.getSuite(),rev?"Reversed":"Not Reversed");
+            String trumpLabel = trump.isNoTrump() ? "No Trump (J)" : String.valueOf(trump.getSuite());
+            System.out.printf("%s\t%s\n",trumpLabel,rev?"Reversed":"Not Reversed");
         }
         if(used.size()>=4) {
             System.out.println("Enter L for Last hand");
@@ -152,10 +153,10 @@ public class TerminalHandler implements GameUI {
         char s;
         showCards(cards,"Your ("+name+") hand: ");
         while(true) {
-            System.out.print("Set your suite(S/D/H/C): ");
+            System.out.print("Set your suite(S/D/H/C/J for No Trump): ");
             try {
                 s = scanner.nextLine().toUpperCase().charAt(0);
-                if(s=='S' || s=='D' || s=='H' || s=='C') {
+                if(s=='S' || s=='D' || s=='H' || s=='C' || s=='J') {
                     break;
                 }
                 System.out.println("Invalid input");
