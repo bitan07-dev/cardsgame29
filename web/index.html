@@ -2,8 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#072f1c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>29 Card Game — Online 4-Player</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
   <link rel="stylesheet" href="style.css" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <script src="engine.js" defer></script>
@@ -21,7 +27,7 @@
       </div>
 
       <div id="lobby-setup">
-        <label class="field">
+        <label class="field" for="player-name">
           <span>Your Name</span>
           <input id="player-name" type="text" maxlength="16" placeholder="e.g. Bitan" />
         </label>
@@ -34,6 +40,7 @@
           </div>
           <div class="divider"><span>or test locally</span></div>
           <button id="btn-local-demo" class="btn ghost">Local 4-Seat Preview (Pass &amp; Play)</button>
+          <button id="btn-install-app" class="btn secondary hidden">📲 Install App on Device</button>
         </div>
         <p id="lobby-error" class="error-text hidden"></p>
       </div>
@@ -75,8 +82,9 @@
       <div class="hud-group">
         <div class="pill">Bid: <strong id="hud-bid">—</strong></div>
         <div class="pill">Stake: <strong id="hud-stake">1x</strong></div>
-        <div class="pill trump-pill">Trump: <strong id="hud-trump">Hidden</strong></div>
+        <div class="pill">Pts: <strong id="hud-points">0 - 0</strong></div>
         <div class="pill">Tricks: <strong id="hud-tricks">0 - 0</strong></div>
+        <div class="pill pair-pill hidden" id="hud-pair-pill">👑 Pair: <strong id="hud-pair">—</strong></div>
       </div>
 
       <div class="hud-group">
@@ -106,10 +114,30 @@
       </section>
 
       <!-- CENTER FELT & TRICK AREA -->
-      <section class="center-felt">
+      <section class="center-felt" id="center-felt">
         <div id="status-banner" class="status-banner">Welcome to Card 29</div>
 
-        <div class="trick-board">
+        <!-- TACTILE TRUMP CARD WIDGET ON TABLE -->
+        <div id="trump-widget" class="trump-widget hidden" title="Trump status">
+          <div class="trump-card-inner" id="trump-card-inner">
+            <div class="trump-face trump-back">
+              <span class="trump-back-icon">?</span>
+              <span class="trump-back-label" id="trump-back-label">TRUMP</span>
+            </div>
+            <div class="trump-face trump-front" id="trump-front">
+              <span class="trump-front-suit" id="trump-front-suit">♠</span>
+              <span class="trump-front-label" id="trump-front-label">SPADES</span>
+              <span class="trump-rev-badge hidden" id="trump-rev-badge">REV</span>
+            </div>
+          </div>
+          <span class="trump-cta hidden" id="trump-cta">Click to Reveal</span>
+        </div>
+
+        <!-- TRUMP REVEAL / TRICK WIN SPLASH -->
+        <div id="center-splash" class="center-splash hidden"></div>
+
+        <!-- TRICK BOARD -->
+        <div class="trick-board" id="trick-board">
           <div class="trick-slot slot-north" id="slot-north"></div>
           <div class="trick-slot slot-west" id="slot-west"></div>
           <div class="trick-slot slot-east" id="slot-east"></div>
@@ -117,6 +145,7 @@
         </div>
 
         <div id="private-notice" class="private-notice hidden"></div>
+        <div id="confetti-layer" class="confetti-layer"></div>
       </section>
 
       <!-- EAST -->

@@ -1,7 +1,7 @@
 :root {
   --felt-light: #166534;
   --felt-dark: #072f1c;
-  --panel-bg: rgba(9, 20, 16, 0.86);
+  --panel-bg: rgba(9, 20, 16, 0.88);
   --panel-border: rgba(255, 255, 255, 0.14);
   --gold: #f5b942;
   --gold-dark: #c98a18;
@@ -23,9 +23,11 @@ body {
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   background: radial-gradient(circle at 50% 42%, var(--felt-light) 0%, var(--felt-dark) 78%);
   color: var(--text);
-  min-height: 100vh;
+  min-height: 100dvh;
   overflow: hidden;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 .hidden {
@@ -181,6 +183,10 @@ input[type="text"]:focus {
   font-size: 12px;
 }
 
+.btn.suit-red {
+  color: #fca5a5;
+}
+
 .error-text {
   color: #f87171;
   font-size: 13px;
@@ -263,7 +269,9 @@ input[type="text"]:focus {
 .game-screen {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .hud {
@@ -297,8 +305,10 @@ input[type="text"]:focus {
 .score-pill .team1 { color: var(--team1); }
 .score-pill .sep { margin: 0 5px; color: var(--muted); }
 
-.trump-pill strong {
-  color: var(--gold);
+.pair-pill {
+  border-color: rgba(245, 185, 66, 0.55);
+  background: rgba(245, 185, 66, 0.16);
+  color: #fde68a;
 }
 
 .seat-switcher {
@@ -316,7 +326,7 @@ input[type="text"]:focus {
   flex: 1;
   display: grid;
   grid-template-columns: 160px 1fr 160px;
-  grid-template-rows: 110px 1fr 220px;
+  grid-template-rows: 110px 1fr 224px;
   grid-template-areas:
     ". north ."
     "west center east"
@@ -348,12 +358,18 @@ input[type="text"]:focus {
   padding: 5px 12px;
   border-radius: 999px;
   font-size: 13px;
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
 .seat-badge.active-turn {
   border-color: var(--gold);
   box-shadow: 0 0 14px rgba(245, 185, 66, 0.45);
+}
+
+.seat-badge.trick-winner-badge {
+  border-color: #4ade80;
+  box-shadow: 0 0 22px rgba(74, 222, 128, 0.7);
+  transform: scale(1.07);
 }
 
 .seat-badge .seat-meta {
@@ -374,9 +390,7 @@ input[type="text"]:focus {
   margin-left: -16px;
 }
 
-.opponent-hand.horizontal .card-back:first-child {
-  margin-left: 0;
-}
+.opponent-hand.horizontal .card-back:first-child { margin-left: 0; }
 
 .opponent-hand.vertical {
   flex-direction: column;
@@ -388,9 +402,7 @@ input[type="text"]:focus {
   margin-top: -18px;
 }
 
-.opponent-hand.vertical .card-back:first-child {
-  margin-top: 0;
-}
+.opponent-hand.vertical .card-back:first-child { margin-top: 0; }
 
 .card-back {
   border-radius: 6px;
@@ -417,6 +429,7 @@ input[type="text"]:focus {
   border-radius: 26px;
   background: rgba(0, 0, 0, 0.12);
   padding: 12px;
+  overflow: hidden;
 }
 
 .status-banner {
@@ -430,6 +443,7 @@ input[type="text"]:focus {
   font-weight: 600;
   color: var(--gold);
   text-align: center;
+  z-index: 5;
 }
 
 .private-notice {
@@ -441,16 +455,175 @@ input[type="text"]:focus {
   font-size: 12px;
   padding: 5px 12px;
   border-radius: 999px;
+  z-index: 5;
 }
 
+/* TACTILE 3D FLIP TRUMP CARD WIDGET */
+.trump-widget {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  perspective: 700px;
+  z-index: 10;
+}
+
+.trump-card-inner {
+  width: 64px;
+  height: 90px;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.trump-widget.revealed .trump-card-inner {
+  transform: rotateY(180deg);
+}
+
+.trump-widget.can-reveal {
+  cursor: pointer;
+}
+
+.trump-widget.can-reveal .trump-back {
+  border-color: var(--gold);
+  box-shadow: 0 0 22px rgba(245, 185, 66, 0.85);
+  animation: pulseGold 1.3s ease-in-out infinite;
+}
+
+.trump-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.trump-back {
+  background: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%);
+  color: var(--gold);
+}
+
+.trump-back-icon {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.trump-back-label {
+  font-size: 9px;
+  letter-spacing: 1px;
+  font-weight: 700;
+  margin-top: 4px;
+  color: #cbd5e1;
+}
+
+.trump-front {
+  transform: rotateY(180deg);
+  background: #ffffff;
+  color: var(--black-suit);
+  border-color: var(--gold);
+}
+
+.trump-front.red { color: var(--red-suit); }
+.trump-front.no-trump {
+  background: linear-gradient(145deg, #fef3c7 0%, #fde68a 100%);
+  color: #78350f;
+}
+
+.trump-front-suit {
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 800;
+}
+
+.trump-front-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  margin-top: 4px;
+}
+
+.trump-rev-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.trump-cta {
+  font-size: 11px;
+  font-weight: 700;
+  color: #161106;
+  background: var(--gold);
+  padding: 2px 8px;
+  border-radius: 999px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes pulseGold {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 12px rgba(245, 185, 66, 0.65); }
+  50% { transform: scale(1.06); box-shadow: 0 0 26px rgba(245, 185, 66, 1); }
+}
+
+/* CENTER SPLASH BANNER */
+.center-splash {
+  position: absolute;
+  z-index: 25;
+  padding: 12px 24px;
+  border-radius: 16px;
+  background: rgba(8, 22, 16, 0.94);
+  border: 2px solid var(--gold);
+  color: var(--gold);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-align: center;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+  animation: splashPop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.center-splash.win-splash {
+  border-color: #4ade80;
+  color: #86efac;
+  font-size: 16px;
+  bottom: 44px;
+}
+
+@keyframes splashPop {
+  0% { opacity: 0; transform: scale(0.75); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* TRICK BOARD & WINNING CARD ANIMATIONS */
 .trick-board {
   display: grid;
-  grid-template-columns: 84px 84px 84px;
-  grid-template-rows: 96px 96px;
+  grid-template-columns: 88px 88px 88px;
+  grid-template-rows: 100px 100px;
   gap: 8px;
   align-items: center;
   justify-items: center;
+  transition: transform 0.45s ease-in, opacity 0.45s ease-in;
 }
+
+.trick-board.sweep-north { transform: translateY(-90px) scale(0.7); opacity: 0; }
+.trick-board.sweep-south { transform: translateY(90px) scale(0.7); opacity: 0; }
+.trick-board.sweep-west  { transform: translateX(-110px) scale(0.7); opacity: 0; }
+.trick-board.sweep-east  { transform: translateX(110px) scale(0.7); opacity: 0; }
 
 .slot-north { grid-column: 2; grid-row: 1; }
 .slot-west  { grid-column: 1; grid-row: 1 / span 2; }
@@ -470,7 +643,43 @@ input[type="text"]:focus {
   padding: 6px 8px;
   position: relative;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.38);
-  transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+.trick-slot .playing-card {
+  animation: cardDrop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cardDrop {
+  0% { opacity: 0; transform: scale(0.82) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.playing-card.trick-winner {
+  border-color: var(--gold);
+  box-shadow: 0 0 26px rgba(245, 185, 66, 0.95);
+  transform: scale(1.1) translateY(-6px);
+  z-index: 4;
+}
+
+.playing-card.trick-winner::after {
+  content: "★ WIN";
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--gold);
+  color: #161106;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+}
+
+.playing-card.trick-loser {
+  opacity: 0.55;
+  transform: scale(0.94);
 }
 
 .playing-card.red { color: var(--red-suit); }
@@ -519,7 +728,7 @@ input[type="text"]:focus {
 }
 
 .player-hand .playing-card.disabled {
-  opacity: 0.45;
+  opacity: 0.42;
   cursor: not-allowed;
 }
 
@@ -527,7 +736,7 @@ input[type="text"]:focus {
   content: "🔒 7th";
   position: absolute;
   inset: auto 4px 4px 4px;
-  background: rgba(17, 24, 39, 0.9);
+  background: rgba(17, 24, 39, 0.92);
   color: var(--gold);
   font-size: 10px;
   font-weight: 700;
@@ -561,6 +770,7 @@ input[type="text"]:focus {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
 .bid-input-row select {
@@ -568,8 +778,31 @@ input[type="text"]:focus {
   color: var(--text);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 14px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+/* CONFETTI */
+.confetti-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 30;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -12px;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  animation: confettiFall 1.8s ease-out forwards;
+}
+
+@keyframes confettiFall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(340px) rotate(540deg); opacity: 0; }
 }
 
 /* TOASTS & MODAL */
@@ -612,18 +845,56 @@ input[type="text"]:focus {
 }
 
 @media (max-width: 720px) {
+  .hud {
+    padding: 6px 10px;
+    gap: 5px;
+  }
+  .pill {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
   .table-arena {
-    grid-template-columns: 78px 1fr 78px;
-    grid-template-rows: 90px 1fr 205px;
+    grid-template-columns: 64px 1fr 64px;
+    grid-template-rows: 74px 1fr 196px;
+    padding: 6px 8px;
+    gap: 4px;
   }
+  .seat-badge {
+    padding: 3px 8px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .seat-badge .seat-meta { font-size: 10px; }
+  .opponent-hand.horizontal .card-back { width: 24px; height: 36px; margin-left: -13px; }
+  .opponent-hand.vertical .card-back { width: 34px; height: 22px; margin-top: -13px; }
+  .player-hand { gap: 4px; min-height: 92px; }
   .playing-card {
-    width: 58px;
-    height: 84px;
+    width: 52px;
+    height: 78px;
     padding: 4px 5px;
+    border-radius: 8px;
   }
-  .playing-card .center-suit { font-size: 24px; }
+  .playing-card .corner { font-size: 13px; }
+  .playing-card .center-suit { font-size: 22px; }
   .trick-board {
-    grid-template-columns: 64px 64px 64px;
-    grid-template-rows: 86px 86px;
+    grid-template-columns: 58px 58px 58px;
+    grid-template-rows: 80px 80px;
+    gap: 4px;
   }
+  .trump-widget { top: 8px; right: 8px; }
+  .trump-card-inner { width: 46px; height: 66px; }
+  .trump-front-suit { font-size: 22px; }
+  .trump-front-label, .trump-back-label { font-size: 8px; }
+  .status-banner { font-size: 11px; padding: 4px 10px; top: 8px; max-width: 72%; }
+  .action-bar { padding: 7px 10px; gap: 5px; }
+  .btn.small { padding: 6px 9px; font-size: 11px; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .table-arena {
+    grid-template-rows: 58px 1fr 142px;
+  }
+  .playing-card { width: 50px; height: 72px; }
+  .playing-card .center-suit { font-size: 20px; }
+  .player-hand { min-height: 78px; }
 }

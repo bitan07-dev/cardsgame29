@@ -45,6 +45,20 @@ public class GameHandling {
         }
         int biddersTeam = bid[1]%2;
         Trump trump = players[bid[1]].setTrump(ui);
+        int multiplier = 1;
+        int defendingTeam = 1 - biddersTeam;
+        if (players[defendingTeam].askDouble(ui, 2, bid[0])
+                || players[defendingTeam + 2].askDouble(ui, 2, bid[0])) {
+            multiplier = 2;
+            if (players[biddersTeam].askDouble(ui, 4, bid[0])
+                    || players[biddersTeam + 2].askDouble(ui, 4, bid[0])) {
+                multiplier = 4;
+                if (players[defendingTeam].askDouble(ui, 6, bid[0])
+                        || players[defendingTeam + 2].askDouble(ui, 6, bid[0])) {
+                    multiplier = 6;
+                }
+            }
+        }
         for(int i=0;i<4;i++) {
             players[(i+currentRound)%4].deal(cards);
         }
@@ -99,20 +113,6 @@ public class GameHandling {
             }
             ui.sendSingleHandEndMsg(won, singleReverse, players[singlePlayer], score, players);
             return;
-        }
-        int multiplier = 1;
-        int defendingTeam = 1 - biddersTeam;
-        if (players[defendingTeam].askDouble(ui, 2, bid[0])
-                || players[defendingTeam + 2].askDouble(ui, 2, bid[0])) {
-            multiplier = 2;
-            if (players[biddersTeam].askDouble(ui, 4, bid[0])
-                    || players[biddersTeam + 2].askDouble(ui, 4, bid[0])) {
-                multiplier = 4;
-                if (players[defendingTeam].askDouble(ui, 6, bid[0])
-                        || players[defendingTeam + 2].askDouble(ui, 6, bid[0])) {
-                    multiplier = 6;
-                }
-            }
         }
         int pairHolder = -1;
         if (!trump.isNoTrump()) {

@@ -1,8 +1,9 @@
-// Exact JS mirror of the Java Card 29 engine (event-driven for online/GUI play)
+// Exact JS mirror of the Java Card 29 engine (event-driven with trick-resolve pacing & animations)
 (function (global) {
   const FACES = ['J', '9', 'A', 'T', 'K', 'Q', '8', '7'];
   const POINTS = [3, 2, 1, 1, 0, 0, 0, 0];
   const SUITES = ['S', 'D', 'C', 'H'];
+  const SUIT_ORDER = { S: 0, H: 1, C: 2, D: 3 };
 
   function createCard(n) {
     return {
@@ -12,6 +13,13 @@
       point: POINTS[n % 8],
       priority: 7 - (n % 8),
     };
+  }
+
+  function sortHand(hand) {
+    hand.sort((a, b) => {
+      if (a.suite !== b.suite) return SUIT_ORDER[a.suite] - SUIT_ORDER[b.suite];
+      return b.priority - a.priority;
+    });
   }
 
   function shuffle(arr) {
@@ -82,10 +90,19 @@
       this.onToast = onToast || (() => {});
       this.maxRounds = 24;
       this.numberOfShuffles = 3;
+      this.resolveTimer = null;
       this.startGame();
     }
 
+    clearTimers() {
+      if (this.resolveTimer) {
+        clearTimeout(this.resolveTimer);
+        this.resolveTimer = null;
+      }
+    }
+
     startGame() {
+      this.clearTimers();
       this.deck = [];
       for (let i = 0; i < 32; i++) this.deck.push(createCard(i));
       shuffle(this.deck);
@@ -104,10 +121,11 @@
       }
     }
 
-    deal4() {
+    deal4(shouldSort) {
       for (let i = 0; i < 4; i++) {
         const p = this.players[(i + this.currentRound) % 4];
         p.hand.push(...this.deck.splice(0, 4));
+        if (shouldSort) sortHand(p.hand);
       }
     }
 
@@ -117,6 +135,7 @@
     }
 
     startRound() {
+      this.clearTimers();
       if (
         this.currentRound >= this.maxRounds ||
         Math.max(this.score[0], this.score[1]) >= 6 ||
@@ -135,7 +154,7 @@
       }
 
       for (let i = 0; i < this.numberOfShuffles; i++) cutAdd(this.deck);
-      this.deal4();
+      this.deal4(true);
 
       this.used = [];
       this.lastTrick = [];
@@ -150,6 +169,8 @@
       this.pairTeam = -1;
       this.singlePlayer = -1;
       this.singleReverse = false;
+      this.trickResolveInfo = null;
+      this.trumpRevealEvent = null;
       this.modal = null;
 
       if (this.players.some((p) => isInvalidHand(p.hand))) {
@@ -157,7 +178,6 @@
         return;
       }
 
-      // Initialize Bidder state machine (matches Bidder.java)
       const holder = this.currentRound % 4;
       this.bidState = {
         holder,
@@ -166,7 +186,7 @@
         out: [false, false, false, false],
         left: 4,
         bid: 0,
-        stage: 'OPEN', // OPEN | CHALLENGER | HOLDER | LAST_PLAYER
+        stage: 'OPEN',
       };
       this.phase = 'BIDDING';
       this.advanceBiddingPrompt();
@@ -304,8 +324,56 @@
         seventhCardObj: null,
         bidderIndex: seat,
       };
+      this.startDoublePhase();
+    }
 
-      this.deal4();
+    startDoublePhase() {
+      this.multiplier = 1;
+      const def = 1 - this.biddersTeam;
+      this.doubleQueue = [
+        { stake: 2, seats: [def, def + 2] },
+        { stake: 4, seats: [this.biddersTeam, this.biddersTeam + 2] },
+        { stake: 6, seats: [def, def + 2] },
+      ];
+      this.doubleStage = 0;
+      this.doubleSeatPos = 0;
+      this.phase = 'ASK_DOUBLE';
+      this.activePlayer = this.doubleQueue[0].seats[0];
+      this.nextStake = 2;
+      this.emit('Trump set! Checking for Double / Redouble / Full Set before dealing last 4 cards...');
+    }
+
+    submitDouble(seat, accepted) {
+      if (this.phase !== 'ASK_DOUBLE' || seat !== this.activePlayer) return;
+      const stage = this.doubleQueue[this.doubleStage];
+      const labels = { 2: 'Double', 4: 'Redouble', 6: 'Full Set' };
+      if (accepted) {
+        this.multiplier = stage.stake;
+        this.doubleStage++;
+        this.doubleSeatPos = 0;
+        if (this.doubleStage >= this.doubleQueue.length) {
+          this.onToast(`${this.players[seat].name} called ${labels[stage.stake]} (${stage.stake} pts)!`);
+          this.dealRemainingAndCheckSingle();
+          return;
+        }
+        this.nextStake = this.doubleQueue[this.doubleStage].stake;
+        this.activePlayer = this.doubleQueue[this.doubleStage].seats[0];
+        this.emit(`${this.players[seat].name} called ${labels[stage.stake]} (${stage.stake} pts)!`);
+      } else {
+        this.doubleSeatPos++;
+        if (this.doubleSeatPos < stage.seats.length) {
+          this.activePlayer = stage.seats[this.doubleSeatPos];
+          this.emit();
+        } else {
+          this.dealRemainingAndCheckSingle();
+        }
+      }
+    }
+
+    dealRemainingAndCheckSingle() {
+      const isSeventh = this.trump.seventhCard;
+      // Deal 2nd 4 cards unsorted first so index 6 is the exact 7th card dealt
+      this.deal4(false);
 
       if (isSeventh) {
         const seventh = this.players[this.bidder].hand[6];
@@ -313,6 +381,9 @@
         this.trump.seventhCardObj = seventh;
         this.trump.suite = seventh.suite;
       }
+
+      // Now sort all 4 players' 8-card hands for easy reading
+      for (const p of this.players) sortHand(p.hand);
 
       if (this.players.some((p) => isInvalidHand(p.hand))) {
         this.cancelRound('Round cancelled: a player has no point cards, all 4 Jacks, or all same suit.');
@@ -331,16 +402,14 @@
         }
       }
 
-      // Single Hand phase
       this.singleAskOrder = [0, 1, 2, 3].map((i) => (this.currentRound + i) % 4);
       this.singleAskIdx = 0;
       this.phase = 'ASK_SINGLE';
       this.activePlayer = this.singleAskOrder[0];
-      this.emit('All 8 cards dealt. Checking for Single Hand...');
+      this.emit('Last 4 cards dealt. Checking for Single Hand...');
     }
 
     submitSingleHand(seat, mode) {
-      // mode: 0 = no, 1 = normal single, 2 = reverse single
       if (this.phase !== 'ASK_SINGLE' || seat !== this.activePlayer) return;
       if (mode === 1 || mode === 2) {
         this.singlePlayer = seat;
@@ -356,6 +425,7 @@
           bidderIndex: seat,
         };
         this.phase = 'PLAY_SINGLE';
+        this.trickNumber = 0;
         this.startTrick(seat);
         this.emit(
           `${this.players[seat].name} declared ${this.singleReverse ? 'Reverse ' : ''}Single Hand (3 pts)!`
@@ -367,50 +437,7 @@
         this.activePlayer = this.singleAskOrder[this.singleAskIdx];
         this.emit();
       } else {
-        this.startDoublePhase();
-      }
-    }
-
-    startDoublePhase() {
-      this.multiplier = 1;
-      const def = 1 - this.biddersTeam;
-      this.doubleQueue = [
-        { stake: 2, seats: [def, def + 2] },
-        { stake: 4, seats: [this.biddersTeam, this.biddersTeam + 2] },
-        { stake: 6, seats: [def, def + 2] },
-      ];
-      this.doubleStage = 0;
-      this.doubleSeatPos = 0;
-      this.phase = 'ASK_DOUBLE';
-      this.activePlayer = this.doubleQueue[0].seats[0];
-      this.nextStake = 2;
-      this.emit('Checking for Double / Redouble / Full Set...');
-    }
-
-    submitDouble(seat, accepted) {
-      if (this.phase !== 'ASK_DOUBLE' || seat !== this.activePlayer) return;
-      const stage = this.doubleQueue[this.doubleStage];
-      const labels = { 2: 'Double', 4: 'Redouble', 6: 'Full Set' };
-      if (accepted) {
-        this.multiplier = stage.stake;
-        this.doubleStage++;
-        this.doubleSeatPos = 0;
-        if (this.doubleStage >= this.doubleQueue.length) {
-          this.beginNormalPlay();
-          this.emit(`${this.players[seat].name} called ${labels[stage.stake]} (${stage.stake} pts)!`);
-          return;
-        }
-        this.nextStake = this.doubleQueue[this.doubleStage].stake;
-        this.activePlayer = this.doubleQueue[this.doubleStage].seats[0];
-        this.emit(`${this.players[seat].name} called ${labels[stage.stake]} (${stage.stake} pts)!`);
-      } else {
-        this.doubleSeatPos++;
-        if (this.doubleSeatPos < stage.seats.length) {
-          this.activePlayer = stage.seats[this.doubleSeatPos];
-          this.emit();
-        } else {
-          this.beginNormalPlay();
-        }
+        this.beginNormalPlay();
       }
     }
 
@@ -437,6 +464,7 @@
       this.tableCards = [null, null, null, null];
       this.playedInTrick = 0;
       this.justOpenedTrump = false;
+      this.trickResolveInfo = null;
       this.trump.effectiveReverse = this.trump.reverse;
       this.activePlayer = leader;
       this.checkSeventhAutoUnlock();
@@ -452,6 +480,12 @@
       ) {
         this.trump.effectiveReverse = false;
         this.trump.hidden = false;
+        this.trumpRevealEvent = {
+          id: Date.now(),
+          playerName: this.players[this.activePlayer].name,
+          suite: this.trump.suite,
+          reverse: false,
+        };
       }
     }
 
@@ -462,7 +496,7 @@
     getLegalInfo(seat) {
       const hand = this.players[seat].hand;
       if (seat !== this.activePlayer || (this.phase !== 'PLAY' && this.phase !== 'PLAY_SINGLE')) {
-        return { legalMoves: hand.map(() => false), canOpenTrump: false };
+        return { legalMoves: hand.map(() => false), reasons: hand.map(() => ''), canOpenTrump: false };
       }
 
       const lockedId = this.getLockedCardId();
@@ -486,17 +520,28 @@
         if (!hasOther) restrictTrump = false;
       }
 
-      const legalMoves = hand.map(
-        (c) =>
-          c.id !== lockedId &&
-          (firstPlay === 'N' || noMatch || c.suite === firstPlay) &&
-          (!restrictTrump || !isForbiddenTrump(c, activeTrump, winningCard))
-      );
+      const legalMoves = [];
+      const reasons = [];
+      for (const c of hand) {
+        if (c.id === lockedId) {
+          legalMoves.push(false);
+          reasons.push('7th card is locked until trump is revealed');
+        } else if (firstPlay !== 'N' && !noMatch && c.suite !== firstPlay) {
+          legalMoves.push(false);
+          reasons.push(`Must follow suit (${firstPlay})`);
+        } else if (restrictTrump && isForbiddenTrump(c, activeTrump, winningCard)) {
+          legalMoves.push(false);
+          reasons.push(activeTrump.reverse ? 'Cannot over-trump in reverse mode' : 'Cannot under-trump');
+        } else {
+          legalMoves.push(true);
+          reasons.push('');
+        }
+      }
 
       const canOpenTrump =
         this.phase === 'PLAY' && !this.justOpenedTrump && this.trump.hidden && firstPlay !== 'N' && noMatch;
 
-      return { legalMoves, canOpenTrump };
+      return { legalMoves, reasons, canOpenTrump };
     }
 
     openTrump(seat) {
@@ -505,10 +550,13 @@
       this.trump.effectiveReverse = false;
       this.trump.hidden = false;
       this.justOpenedTrump = true;
-      const label = this.trump.suite === 'J' ? 'No Trump (J)' : this.trump.suite;
-      this.emit(
-        `${this.players[seat].name} opened Trump: ${label}${this.trump.reverse ? ' (Reversed from next trick)' : ''}!`
-      );
+      this.trumpRevealEvent = {
+        id: Date.now(),
+        playerName: this.players[seat].name,
+        suite: this.trump.suite,
+        reverse: this.trump.reverse,
+      };
+      this.emit();
     }
 
     playCard(seat, cardIndex) {
@@ -530,7 +578,6 @@
       }
       this.playedInTrick++;
 
-      // Automatic Pair check in normal play
       if (
         this.phase === 'PLAY' &&
         seat === this.pairHolder &&
@@ -542,7 +589,9 @@
           this.pairHolder = -1;
         } else {
           this.pairTeam = seat % 2;
-          this.onToast(`${this.players[seat].name} revealed the Pair (K+Q) of trump (${this.trump.suite})!`);
+          const newTarget = this.getEffectiveTarget();
+          const note = this.handsWon[this.pairTeam] > 0 ? ` Target is now ${newTarget}!` : ' (applies once their team wins a trick)';
+          this.onToast(`👑 ${this.players[seat].name} revealed the Pair (K+Q) of trump (${this.trump.suite})!${note}`);
         }
       }
 
@@ -558,18 +607,50 @@
         return;
       }
 
-      // Trick finished
+      // Pause briefly in TRICK_RESOLVE so players see the 4th card and winning animation
       const trickCards = [];
+      let pts = 0;
       for (let i = 0; i < 4; i++) {
         const c = this.tableCards[(this.trickLeader + i) % 4];
-        if (c) trickCards.push(c);
+        if (c) {
+          trickCards.push(c);
+          pts += c.point;
+        }
       }
+
+      this.pendingTrickCards = trickCards;
+      this.pendingPrevPhase = this.phase;
+      this.phase = 'TRICK_RESOLVE';
+      this.trickResolveInfo = {
+        winner: this.trickWinner,
+        winnerName: this.players[this.trickWinner].name,
+        points: pts,
+        sweeping: false,
+      };
+      this.emit();
+
+      // Trigger sweep animation at 1.05s, then advance at 1.5s
+      this.resolveTimer = setTimeout(() => {
+        if (this.trickResolveInfo) {
+          this.trickResolveInfo = { ...this.trickResolveInfo, sweeping: true };
+          this.emit();
+        }
+        this.resolveTimer = setTimeout(() => this.completeTrickResolve(), 450);
+      }, 1050);
+    }
+
+    completeTrickResolve() {
+      this.resolveTimer = null;
+      const trickCards = this.pendingTrickCards || [];
+      const prevPhase = this.pendingPrevPhase;
+      const winner = this.trickWinner;
+
       this.used.push(...trickCards);
       this.lastTrick = trickCards;
+      this.trickResolveInfo = null;
 
-      const winner = this.trickWinner;
-      if (this.phase === 'PLAY_SINGLE') {
-        this.trickNumber = (this.trickNumber || 0) + 1;
+      if (prevPhase === 'PLAY_SINGLE') {
+        this.trickNumber++;
         if (winner !== this.singlePlayer) {
           this.finishSingleHand(false);
           return;
@@ -578,19 +659,20 @@
           this.finishSingleHand(true);
           return;
         }
+        this.phase = 'PLAY_SINGLE';
         this.startTrick(winner);
-        this.emit(`Trick won by ${this.players[winner].name}.`);
+        this.emit();
         return;
       }
 
-      // Normal trick scoring
       this.handsWon[winner % 2]++;
       for (const c of trickCards) this.roundPoints[winner % 2] += c.point;
       this.trickNumber++;
 
       if (this.trickNumber < 8) {
+        this.phase = 'PLAY';
         this.startTrick(winner);
-        this.emit(`Trick won by ${this.players[winner].name}.`);
+        this.emit();
       } else {
         this.finishNormalRound();
       }
@@ -607,6 +689,7 @@
       const label = this.singleReverse ? 'Reverse Single Hand' : 'Single Hand';
       this.modal = {
         type: 'ROUND_END',
+        celebrate: won,
         title: `${this.players[this.singlePlayer].name} ${won ? 'won' : 'lost'} ${label}!`,
         details: `Stake: ${won ? '+3' : '-3'} points · Score: T0 ${this.score[0]} : ${this.score[1]} T1`,
       };
@@ -645,6 +728,7 @@
       this.phase = 'ROUND_END';
       this.modal = {
         type: 'ROUND_END',
+        celebrate: won,
         title: `Team ${this.biddersTeam} ${won ? 'won' : 'lost'} the round!`,
         details: `Target: ${target} · Points: ${this.roundPoints[this.biddersTeam]} : ${this.roundPoints[1 - this.biddersTeam]} · Stake: ${this.multiplier}x · Score: T0 ${this.score[0]} : ${this.score[1]} T1`,
       };
@@ -659,9 +743,16 @@
       }
     }
 
-    // Sanitized per-seat snapshot (hides other players' cards & private 7th card)
+    getEffectiveTarget() {
+      let target = this.bid;
+      if (this.pairTeam !== -1 && this.handsWon[this.pairTeam] > 0) {
+        target = this.pairTeam === this.biddersTeam ? Math.max(16, target - 4) : Math.min(28, target + 4);
+      }
+      return target;
+    }
+
     getStateForSeat(seat) {
-      const { legalMoves, canOpenTrump } = this.getLegalInfo(seat);
+      const { legalMoves, reasons, canOpenTrump } = this.getLegalInfo(seat);
       const lockedId = this.getLockedCardId();
       const showSeventhNotice =
         this.trump &&
@@ -677,11 +768,14 @@
         maxRounds: this.maxRounds,
         score: [...this.score],
         bid: this.bid,
+        target: this.getEffectiveTarget(),
         bidder: this.bidder,
         minBid: this.minBid || 16,
         multiplier: this.multiplier,
         nextStake: this.nextStake || 2,
         handsWon: [...this.handsWon],
+        roundPoints: [...this.roundPoints],
+        pairTeam: this.pairTeam,
         activePlayer: this.activePlayer,
         singlePlayer: this.singlePlayer,
         singleReverse: this.singleReverse,
@@ -692,6 +786,8 @@
           hand: idx === seat ? p.hand : null,
         })),
         tableCards: this.tableCards,
+        trickResolveInfo: this.trickResolveInfo,
+        trumpRevealEvent: this.trumpRevealEvent,
         trump: this.trump
           ? {
               hidden: this.trump.hidden,
@@ -703,6 +799,7 @@
         lockedCardId: seat === this.bidder ? lockedId : null,
         seventhNotice: showSeventhNotice ? this.trump.seventhCardObj : null,
         legalMoves,
+        reasons,
         canOpenTrump,
         canViewLastHand: this.phase === 'PLAY' && this.lastTrick.length === 4,
         lastTrick: this.phase === 'PLAY' ? this.lastTrick : [],

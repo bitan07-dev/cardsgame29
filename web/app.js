@@ -1,5 +1,6 @@
 (function () {
-  const SUIT_SYMBOL = { S: '♠', H: '♥', D: '♦', C: '♣', J: 'No Trump (J)' };
+  const SUIT_SYMBOL = { S: '♠', H: '♥', D: '♦', C: '♣', J: 'J' };
+  const SUIT_NAME = { S: 'SPADES', H: 'HEARTS', D: 'DIAMONDS', C: 'CLUBS', J: 'NO TRUMP' };
   const RED_SUITS = new Set(['H', 'D']);
 
   let mode = null; // 'ONLINE' | 'LOCAL'
@@ -7,6 +8,9 @@
   let network = null;
   let mySeat = 0;
   let latestState = null;
+  let lastRevealEventId = null;
+  let splashTimer = null;
+  let lastConfettiModal = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -17,6 +21,34 @@
     div.textContent = message;
     container.appendChild(div);
     setTimeout(() => div.remove(), 3500);
+  }
+
+  function showSplash(text, isWin, durationMs = 1900) {
+    const el = $('center-splash');
+    el.textContent = text;
+    el.className = `center-splash ${isWin ? 'win-splash' : ''}`;
+    if (splashTimer) clearTimeout(splashTimer);
+    splashTimer = setTimeout(() => {
+      el.classList.add('hidden');
+    }, durationMs);
+  }
+
+  function launchConfetti() {
+    const layer = $('confetti-layer');
+    layer.innerHTML = '';
+    const colors = ['#f5b942', '#4ade80', '#60a5fa', '#f97316', '#f43f5e', '#fde047'];
+    for (let i = 0; i < 42; i++) {
+      const piece = document.createElement('div');
+      piece.className = 'confetti-piece';
+      piece.style.left = `${Math.random() * 100}%`;
+      piece.style.background = colors[i % colors.length];
+      piece.style.animationDelay = `${Math.random() * 0.45}s`;
+      piece.style.animationDuration = `${1.3 + Math.random() * 0.9}s`;
+      layer.appendChild(piece);
+    }
+    setTimeout(() => {
+      layer.innerHTML = '';
+    }, 2400);
   }
 
   function showLobbyError(msg) {
@@ -99,6 +131,9 @@
     if (opts.playable) el.classList.add('playable');
     if (opts.disabled) el.classList.add('disabled');
     if (opts.locked) el.classList.add('locked');
+    if (opts.winner) el.classList.add('trick-winner');
+    if (opts.loser) el.classList.add('trick-loser');
+    if (opts.reason) el.title = opts.reason;
 
     const faceLabel = card.face === 'T' ? '10' : card.face;
     const suitSym = SUIT_SYMBOL[card.suite] || card.suite;
@@ -120,6 +155,53 @@
     }
   }
 
+  function renderTrumpWidget(state) {
+    const widget = $('trump-widget');
+    if (!state.trump) {
+      widget.classList.add('hidden');
+      widget.onclick = null;
+      return;
+    }
+
+    widget.classList.remove('hidden');
+    const isHidden = state.trump.hidden;
+    widget.classList.toggle('revealed', !isHidden);
+    widget.classList.toggle('can-reveal', isHidden && state.canOpenTrump);
+
+    $('trump-back-label').textContent = state.trump.seventhCard ? '7TH CARD' : 'TRUMP';
+    $('trump-cta').classList.toggle('hidden', !(isHidden && state.canOpenTrump));
+
+    if (!isHidden) {
+      const front = $('trump-front');
+      const s = state.trump.suite;
+      front.className = `trump-face trump-front ${RED_SUITS.has(s) ? 'red' : ''} ${s === 'J' ? 'no-trump' : ''}`;
+      $('trump-front-suit').textContent = SUIT_SYMBOL[s] || s;
+      $('trump-front-label').textContent = SUIT_NAME[s] || s;
+      $('trump-rev-badge').classList.toggle('hidden', !state.trump.reverse);
+      widget.onclick = null;
+      widget.title = `${SUIT_NAME[s]}${state.trump.reverse ? ' (Reversed)' : ''}`;
+    } else if (state.canOpenTrump) {
+      widget.onclick = () => dispatchAction({ type: 'OPEN_TRUMP' });
+      widget.title = 'Click to reveal Trump';
+    } else {
+      widget.onclick = null;
+      widget.title = 'Trump is hidden';
+    }
+
+    // Trigger dramatic reveal splash once per reveal event
+    if (state.trumpRevealEvent && state.trumpRevealEvent.id !== lastRevealEventId) {
+      lastRevealEventId = state.trumpRevealEvent.id;
+      const ev = state.trumpRevealEvent;
+      const sym = ev.suite === 'J' ? '🃏' : SUIT_SYMBOL[ev.suite];
+      const name = SUIT_NAME[ev.suite];
+      showSplash(
+        `${sym} ${ev.playerName} revealed: ${name}${ev.reverse ? ' (REVERSED)' : ''}!`,
+        false,
+        2200
+      );
+    }
+  }
+
   function renderState(state) {
     latestState = state;
     $('lobby-screen').classList.add('hidden');
@@ -129,20 +211,32 @@
     $('hud-round').textContent = Math.min(state.currentRound + 1, state.maxRounds);
     $('hud-score-0').textContent = state.score[0];
     $('hud-score-1').textContent = state.score[1];
-    $('hud-bid').textContent = state.bid > 0 ? `${state.bid} (${state.players[state.bidder].name})` : '—';
+    if (state.bid > 0) {
+      const bidderName = state.players[state.bidder].name;
+      $('hud-bid').textContent =
+        state.target !== state.bid
+          ? `${state.target} (was ${state.bid} · ${bidderName})`
+          : `${state.bid} (${bidderName})`;
+    } else {
+      $('hud-bid').textContent = '—';
+    }
     $('hud-stake').textContent = state.singlePlayer !== -1 ? '3x (Single)' : `${state.multiplier}x`;
+    $('hud-points').textContent = `${state.roundPoints[0]} - ${state.roundPoints[1]}`;
     $('hud-tricks').textContent = `${state.handsWon[0]} - ${state.handsWon[1]}`;
 
-    if (!state.trump) {
-      $('hud-trump').textContent = 'Not Set';
-    } else if (state.trump.hidden) {
-      $('hud-trump').textContent = state.trump.seventhCard ? 'Hidden (7th)' : 'Hidden';
+    const pairPill = $('hud-pair-pill');
+    if (state.pairTeam !== -1) {
+      pairPill.classList.remove('hidden');
+      const active = state.handsWon[state.pairTeam] > 0;
+      $('hud-pair').textContent = `Team ${state.pairTeam}${active ? '' : ' (needs 1 trick)'}`;
     } else {
-      const label = state.trump.suite === 'J' ? 'No Trump' : SUIT_SYMBOL[state.trump.suite];
-      $('hud-trump').textContent = `${label}${state.trump.reverse ? ' · Rev' : ''}`;
+      pairPill.classList.add('hidden');
     }
 
     $('btn-last-hand').classList.toggle('hidden', !state.canViewLastHand);
+
+    // Tactile Trump Widget
+    renderTrumpWidget(state);
 
     // Map relative seats: 0 = South (me), +1 = West, +2 = North (partner), +3 = East
     const relMap = [
@@ -152,12 +246,24 @@
       { key: 'east', seat: (state.seat + 3) % 4 },
     ];
 
+    const resolve = state.trickResolveInfo;
+    const trickBoard = $('trick-board');
+    trickBoard.className = 'trick-board';
+
     relMap.forEach(({ key, seat }) => {
       const p = state.players[seat];
       $(`name-${key}`).textContent = p.name;
       const isPartnerOut = state.singlePlayer !== -1 && seat === (state.singlePlayer + 2) % 4;
       $(`meta-${key}`).textContent = isPartnerOut ? 'Sitting Out' : `Team ${seat % 2} · ${p.cardCount} cards`;
-      $(`badge-${key}`).classList.toggle('active-turn', state.activePlayer === seat);
+
+      const badge = $(`badge-${key}`);
+      const isTrickWinner = resolve && resolve.winner === seat;
+      badge.classList.toggle('active-turn', !resolve && state.activePlayer === seat);
+      badge.classList.toggle('trick-winner-badge', !!isTrickWinner);
+
+      if (resolve && resolve.sweeping && isTrickWinner) {
+        trickBoard.classList.add(`sweep-${key}`);
+      }
 
       if (key !== 'south') {
         renderOpponentBacks($(`hand-${key}`), p.cardCount);
@@ -166,15 +272,27 @@
       const slot = $(`slot-${key}`);
       slot.innerHTML = '';
       const played = state.tableCards[seat];
-      if (played) slot.appendChild(buildCardEl(played));
+      if (played) {
+        slot.appendChild(
+          buildCardEl(played, {
+            winner: isTrickWinner,
+            loser: resolve && !isTrickWinner,
+          })
+        );
+      }
     });
+
+    if (resolve && !resolve.sweeping) {
+      const ptsText = resolve.points > 0 ? ` (+${resolve.points} pts)` : '';
+      showSplash(`★ ${resolve.winnerName} wins the trick!${ptsText}`, true, 1200);
+    }
 
     // Private 7th-card notice (only visible to bidder)
     const notice = $('private-notice');
     if (state.seventhNotice) {
       const c = state.seventhNotice;
       const face = c.face === 'T' ? '10' : c.face;
-      notice.textContent = `🔒 Private 7th-Card Trump: ${face}${SUIT_SYMBOL[c.suite]} (locked until trump is opened)`;
+      notice.textContent = `🔒 Private 7th-Card Trump: ${face}${SUIT_SYMBOL[c.suite]} (locked until trump is revealed)`;
       notice.classList.remove('hidden');
     } else {
       notice.classList.add('hidden');
@@ -188,8 +306,13 @@
       SET_TRUMP: isMyTurn ? 'Choose your Trump suit' : `${activeName} is setting Trump...`,
       ASK_SINGLE: isMyTurn ? 'Declare Single Hand?' : `Checking Single Hand with ${activeName}...`,
       ASK_DOUBLE: isMyTurn ? `Raise stake to ${state.nextStake} points?` : `${activeName} deciding on ${state.nextStake}x...`,
-      PLAY: isMyTurn ? 'Your turn — play a card' : `Waiting for ${activeName}...`,
+      PLAY: isMyTurn
+        ? state.canOpenTrump
+          ? 'No matching suit — play a card or click the glowing Trump card to reveal!'
+          : 'Your turn — play a card'
+        : `Waiting for ${activeName}...`,
       PLAY_SINGLE: isMyTurn ? 'Single Hand — play a card' : `Single Hand: ${activeName}'s turn...`,
+      TRICK_RESOLVE: resolve ? `${resolve.winnerName} won the trick!` : 'Resolving trick...',
       ROUND_END: 'Round Finished',
       MATCH_OVER: 'Match Over',
     };
@@ -205,11 +328,13 @@
       const isLocked = state.lockedCardId === card.id;
       const isPlayable = inPlay && state.legalMoves[idx];
       const isDisabled = (inPlay && !isPlayable) || isLocked;
+      const reason = inPlay && !isPlayable ? state.reasons[idx] : isLocked ? 'Locked 7th card' : '';
       handEl.appendChild(
         buildCardEl(card, {
           playable: isPlayable,
           disabled: isDisabled,
           locked: isLocked,
+          reason,
           onClick: isPlayable ? () => dispatchAction({ type: 'PLAY_CARD', cardIndex: idx }) : null,
         })
       );
@@ -228,13 +353,14 @@
       renderStateModal(state);
     } else {
       $('modal-overlay').classList.add('hidden');
+      lastConfettiModal = null;
     }
   }
 
   function renderActionBar(state, isMyTurn) {
     const bar = $('action-bar');
     bar.innerHTML = '';
-    if (!isMyTurn) {
+    if (!isMyTurn || state.phase === 'TRICK_RESOLVE') {
       bar.classList.add('hidden');
       return;
     }
@@ -247,24 +373,39 @@
 
       const row = document.createElement('div');
       row.className = 'bid-input-row';
-      const select = document.createElement('select');
-      for (let v = state.minBid; v <= 28; v++) {
-        const opt = document.createElement('option');
-        opt.value = v;
-        opt.textContent = v;
-        select.appendChild(opt);
+
+      // Quick 1-click bid chips for minBid, minBid+1, minBid+2
+      for (let step = 0; step < 3; step++) {
+        const val = state.minBid + step;
+        if (val > 28) break;
+        const quickBtn = document.createElement('button');
+        quickBtn.className = `btn small ${step === 0 ? 'primary' : 'secondary'}`;
+        quickBtn.textContent = `${val}`;
+        quickBtn.onclick = () => dispatchAction({ type: 'BID', value: val });
+        row.appendChild(quickBtn);
       }
-      const btnBid = document.createElement('button');
-      btnBid.className = 'btn primary small';
-      btnBid.textContent = 'Place Bid';
-      btnBid.onclick = () => dispatchAction({ type: 'BID', value: Number(select.value) });
+
+      if (state.minBid + 3 <= 28) {
+        const select = document.createElement('select');
+        for (let v = state.minBid; v <= 28; v++) {
+          const opt = document.createElement('option');
+          opt.value = v;
+          opt.textContent = v;
+          select.appendChild(opt);
+        }
+        const btnBid = document.createElement('button');
+        btnBid.className = 'btn secondary small';
+        btnBid.textContent = 'Bid';
+        btnBid.onclick = () => dispatchAction({ type: 'BID', value: Number(select.value) });
+        row.append(select, btnBid);
+      }
 
       const btnPass = document.createElement('button');
-      btnPass.className = 'btn secondary small';
+      btnPass.className = 'btn ghost small';
       btnPass.textContent = 'Pass';
       btnPass.onclick = () => dispatchAction({ type: 'BID', value: 0 });
+      row.appendChild(btnPass);
 
-      row.append(select, btnBid, btnPass);
       bar.append(label, row);
       return;
     }
@@ -277,22 +418,23 @@
       bar.appendChild(label);
 
       const revToggle = document.createElement('label');
-      revToggle.style.cssText = 'display:flex;align-items:center;gap:5px;font-size:13px;margin-right:6px;';
+      revToggle.style.cssText = 'display:flex;align-items:center;gap:5px;font-size:13px;margin-right:6px;cursor:pointer;';
       revToggle.innerHTML = '<input type="checkbox" id="chk-reverse" /> Reverse';
       bar.appendChild(revToggle);
 
       const options = [
-        { code: 'S', text: '♠ Spades' },
-        { code: 'H', text: '♥ Hearts' },
-        { code: 'D', text: '♦ Diamonds' },
-        { code: 'C', text: '♣ Clubs' },
-        { code: 'J', text: 'No Trump (J)' },
-        { code: '7', text: '7th Card' },
+        { code: 'S', text: '♠ Spades', cls: 'secondary' },
+        { code: 'H', text: '♥ Hearts', cls: 'secondary suit-red' },
+        { code: 'D', text: '♦ Diamonds', cls: 'secondary suit-red' },
+        { code: 'C', text: '♣ Clubs', cls: 'secondary' },
+        { code: 'J', text: '🃏 No Trump (J)', cls: 'secondary' },
+        { code: '7', text: '🔒 7th Card', cls: 'primary' },
       ];
       options.forEach((o) => {
         const b = document.createElement('button');
-        b.className = 'btn secondary small';
+        b.className = `btn ${o.cls} small`;
         b.textContent = o.text;
+        b.title = o.code === '7' ? '7th card dealt becomes your private trump (no reverse)' : '';
         b.onclick = () => {
           const rev = o.code === '7' ? false : $('chk-reverse').checked;
           dispatchAction({ type: 'SET_TRUMP', suite: o.code, reverse: rev });
@@ -341,7 +483,7 @@
       bar.classList.remove('hidden');
       const b = document.createElement('button');
       b.className = 'btn primary small';
-      b.textContent = 'Open Trump (T)';
+      b.textContent = '✨ Reveal Trump';
       b.onclick = () => dispatchAction({ type: 'OPEN_TRUMP' });
       bar.appendChild(b);
       return;
@@ -381,13 +523,21 @@
     } else if (m.type === 'ROUND_END') {
       title.textContent = m.title;
       body.textContent = m.details;
+      if (m.celebrate && lastConfettiModal !== m) {
+        lastConfettiModal = m;
+        launchConfetti();
+      }
     } else if (m.type === 'MATCH_OVER') {
-      title.textContent = 'Match Over';
+      title.textContent = '🏆 Match Over';
       const winText =
         m.winningTeam === -1
           ? `Draw after ${m.roundsPlayed} rounds!`
           : `Team ${m.winningTeam} (${state.players[m.winningTeam].name} & ${state.players[m.winningTeam + 2].name}) won after ${m.roundsPlayed} rounds!`;
       body.textContent = `${winText} Final Score: T0 ${m.scores[0]} : ${m.scores[1]} T1`;
+      if (m.winningTeam !== -1 && lastConfettiModal !== m) {
+        lastConfettiModal = m;
+        launchConfetti();
+      }
     }
 
     const canContinue = mode === 'LOCAL' || (network && network.isHost);
@@ -407,7 +557,6 @@
     overlay.classList.remove('hidden');
   }
 
-  // Wire UI Events
   window.addEventListener('DOMContentLoaded', () => {
     network = new RoomNetwork({
       onRoomReady(code, seat, seats, isHost) {
@@ -480,7 +629,12 @@
       engine = new Card29Engine(
         [p1, 'Player 2', 'Player 3', 'Player 4'],
         (eng) => {
-          if (eng.activePlayer >= 0 && eng.phase !== 'ROUND_END' && eng.phase !== 'MATCH_OVER') {
+          if (
+            eng.activePlayer >= 0 &&
+            eng.phase !== 'ROUND_END' &&
+            eng.phase !== 'MATCH_OVER' &&
+            eng.phase !== 'TRICK_RESOLVE'
+          ) {
             mySeat = eng.activePlayer;
           }
           renderState(eng.getStateForSeat(mySeat));
@@ -507,6 +661,27 @@
       close.onclick = () => overlay.classList.add('hidden');
       actions.appendChild(close);
       overlay.classList.remove('hidden');
+    };
+
+    // Register PWA Service Worker (when served over HTTP/HTTPS)
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    // Mobile / Desktop PWA Install Prompt
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      $('btn-install-app').classList.remove('hidden');
+    });
+
+    $('btn-install-app').onclick = async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      $('btn-install-app').classList.add('hidden');
     };
   });
 })();
