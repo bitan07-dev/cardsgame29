@@ -9,6 +9,8 @@ public interface GameUI {
 
     Trump setTrump(List<Card> hand, String name);
 
+    boolean askDouble(int nextStake, List<Card> hand, String name, int bid);
+
     int chooseOption(List<Card> hand, char firstPlay, Trump trump, String name,
                      boolean rev, Card[] cards, int startPlayer, int n, List<Card> used);
 

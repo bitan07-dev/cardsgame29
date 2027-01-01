@@ -42,4 +42,7 @@ public class Player {
     int bid(GameUI ui, int start) {
         return ui.retrieveBid(start,hand,name);
     }
+    boolean askDouble(GameUI ui, int nextStake, int bid) {
+        return ui.askDouble(nextStake, hand, name, bid);
+    }
 }

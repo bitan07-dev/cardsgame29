@@ -175,4 +175,24 @@ public class TerminalHandler implements GameUI {
             }
         }
     }
+    public boolean askDouble(int nextStake, List<Card> hand, String name, int bid) {
+        String action = switch (nextStake) {
+            case 2 -> "Double";
+            case 4 -> "Redouble";
+            case 6 -> "Full Set";
+            default -> "Raise to " + nextStake;
+        };
+        showCards(hand, "Your (" + name + ") hand: ");
+        while (true) {
+            System.out.printf("Current bid is %d. Do you want to %s (%d points)? (Y/n): ", bid, action, nextStake);
+            String in = scanner.nextLine().trim();
+            if (in.equalsIgnoreCase("Y")) {
+                return true;
+            } else if (in.equalsIgnoreCase("N")) {
+                return false;
+            } else {
+                System.out.println("Invalid input. Try again.");
+            }
+        }
+    }
 }

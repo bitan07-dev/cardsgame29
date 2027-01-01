@@ -60,16 +60,30 @@ public class GameHandling {
             ui.sendInvalidRoundMsg();
             return;
         }
+        int multiplier = 1;
+        int defendingTeam = 1 - biddersTeam;
+        if (players[defendingTeam].askDouble(ui, 2, bid[0])
+                || players[defendingTeam + 2].askDouble(ui, 2, bid[0])) {
+            multiplier = 2;
+            if (players[biddersTeam].askDouble(ui, 4, bid[0])
+                    || players[biddersTeam + 2].askDouble(ui, 4, bid[0])) {
+                multiplier = 4;
+                if (players[defendingTeam].askDouble(ui, 6, bid[0])
+                        || players[defendingTeam + 2].askDouble(ui, 6, bid[0])) {
+                    multiplier = 6;
+                }
+            }
+        }
         int[] points = Play.play(ui,currentRound%4,trump,players,used,hands);
         cards.addAll(used);
         used.clear();
         if(points[biddersTeam]>=bid[0]) {
-            score[biddersTeam]++;
+            score[biddersTeam] += multiplier;
             if(hands[biddersTeam]==8) score[biddersTeam]++;
             ui.sendEndMsg(true,biddersTeam,bid[0],points,score,players);
         }
         else {
-            score[biddersTeam]--;
+            score[biddersTeam] -= multiplier;
             if(hands[biddersTeam]==0) score[biddersTeam]--;
             ui.sendEndMsg(false,biddersTeam,bid[0],points,score,players);
         }
