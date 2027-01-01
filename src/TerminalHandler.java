@@ -7,7 +7,7 @@ public class TerminalHandler implements GameUI {
         String in;
         while (true) {
             System.out.print("Would you wanna play(Y/n): ");
-            in = scanner.nextLine();
+            in = scanner.nextLine().trim();
             if (in.equalsIgnoreCase("N")) {
                 return false;
             }
@@ -51,49 +51,13 @@ public class TerminalHandler implements GameUI {
         }
         System.out.println();
     }
-    private static boolean isForbiddenTrump(Card c, Trump trump, Card winningCard) {
-        if (c.getSuite() != trump.getSuite()) return false;
-        if (!trump.getReverse()) {
-            return c.getPriority() < winningCard.getPriority();
-        } else {
-            return c.getPriority() > winningCard.getPriority();
-        }
-    }
-    public int chooseOption(List<Card> hand, char firstPlay, Trump trump, String name,
-                            boolean rev, Card[] cards, int startPlayer, int n, List<Card> used, Card winningCard) {
+    public int chooseOption(List<Card> hand, boolean[] legalMoves, boolean canOpenTrump, Trump trump, String name,
+                            boolean rev, Card[] cards, int startPlayer, int n, List<Card> used) {
         Card lockedCard = trump.getLockedCard();
-        boolean noMatch = (firstPlay != 'N');
         int choice = -1;
         showCards(hand,"Your ("+name+") hand: ");
-        for(int i = 0; i < hand.size() && noMatch; i++) {
-            if (hand.get(i) != lockedCard && firstPlay == hand.get(i).getSuite()) {
-                noMatch = false;
-                break;
-            }
-        }
-        boolean restrictTrump = !trump.checkHidden()
-                && !trump.isNoTrump()
-                && winningCard != null
-                && winningCard.getSuite() == trump.getSuite()
-                && firstPlay != trump.getSuite()
-                && noMatch;
-        if (restrictTrump) {
-            boolean hasLegalNonForbidden = false;
-            for (Card c : hand) {
-                if (c != lockedCard && !isForbiddenTrump(c, trump, winningCard)) {
-                    hasLegalNonForbidden = true;
-                    break;
-                }
-            }
-            if (!hasLegalNonForbidden) {
-                restrictTrump = false;
-            }
-        }
         for(int i = 0; i < hand.size(); i++) {
-            Card c = hand.get(i);
-            if (c != lockedCard
-                    && (firstPlay == 'N' || noMatch || c.getSuite() == firstPlay)
-                    && (!restrictTrump || !isForbiddenTrump(c, trump, winningCard))) {
+            if (legalMoves[i]) {
                 System.out.print(" "+i+"   ");
             }
             else {
@@ -119,14 +83,14 @@ public class TerminalHandler implements GameUI {
         if(lockedCard != null && hand.contains(lockedCard)) {
             System.out.println("Your 7th card (" + lockedCard + ") is locked until trump is revealed");
         }
-        if(noMatch && trump.checkHidden()) {
+        if(canOpenTrump) {
             System.out.println("Enter T for Trump");
         }
         while(choice==-1) {
             System.out.print("Enter choice(0-"+(hand.size()-1)+" or L or T): ");
-            String in = scanner.nextLine();
+            String in = scanner.nextLine().trim();
             if(in.equalsIgnoreCase("T")) {
-                if(noMatch && trump.checkHidden()) {
+                if(canOpenTrump) {
                     choice = 8;
                 }
                 else{
@@ -150,13 +114,8 @@ public class TerminalHandler implements GameUI {
             }
             try {
                 int k = Integer.parseInt(in);
-                if(k>=0 && k<hand.size() && hand.get(k) != lockedCard
-                        && (firstPlay=='N' || noMatch || hand.get(k).getSuite()==firstPlay)) {
-                    if (restrictTrump && isForbiddenTrump(hand.get(k), trump, winningCard)) {
-                        System.out.println(trump.getReverse() ? "Cannot over-trump" : "Cannot under-trump");
-                    } else {
-                        choice = k;
-                    }
+                if(k>=0 && k<hand.size() && legalMoves[k]) {
+                    choice = k;
                 }
                 else {
                     System.out.println("Invalid choice");
@@ -172,7 +131,7 @@ public class TerminalHandler implements GameUI {
         showCards(cards,"Your ("+name+") hand: ");
         while (true) {
             System.out.printf("Enter bid(%d-28/P to pass): ",start);
-            String in = scanner.nextLine();
+            String in = scanner.nextLine().trim();
             if(in.equalsIgnoreCase("P")) {
                 return 0;
             }
@@ -223,7 +182,7 @@ public class TerminalHandler implements GameUI {
         while(true) {
             System.out.print("Set your suite(S/D/H/C/J for No Trump/7 for 7th Card): ");
             try {
-                s = scanner.nextLine().toUpperCase().charAt(0);
+                s = scanner.nextLine().trim().toUpperCase().charAt(0);
                 if(s=='S' || s=='D' || s=='H' || s=='C' || s=='J' || s=='7') {
                     break;
                 }
@@ -238,7 +197,7 @@ public class TerminalHandler implements GameUI {
         }
         while(true) {
             System.out.print("Set reverse(Y/n): ");
-            String r = scanner.nextLine();
+            String r = scanner.nextLine().trim();
             if(r.equalsIgnoreCase("Y")) {
                 return new Trump(s,true);
             }

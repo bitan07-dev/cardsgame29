@@ -30,9 +30,61 @@ public class Player {
         hand.addAll(Top4);
         Top4.clear();
     }
-    Card useCard(GameUI ui, char currSuite, Trump trump,boolean rev,Card[] cards,int startPlayer,int i,List<Card> used,Card winningCard) {
-        int k = ui.chooseOption(hand,currSuite,trump,name,rev,cards,startPlayer,i,used,winningCard);
-        if(k == 8) return trump;
+    private static boolean isForbiddenTrump(Card c, Trump trump, Card winningCard) {
+        if (c.getSuite() != trump.getSuite()) return false;
+        if (!trump.getReverse()) {
+            return c.getPriority() < winningCard.getPriority();
+        } else {
+            return c.getPriority() > winningCard.getPriority();
+        }
+    }
+    private boolean hasPlayableSuite(char suite, Card lockedCard) {
+        for (Card c : hand) {
+            if (c != lockedCard && c.getSuite() == suite) {
+                return true;
+            }
+        }
+        return false;
+    }
+    boolean[] getLegalMoves(char firstPlay, Trump trump, Card winningCard) {
+        Card lockedCard = trump.getLockedCard();
+        boolean noMatch = (firstPlay != 'N') && !hasPlayableSuite(firstPlay, lockedCard);
+        boolean restrictTrump = !trump.checkHidden()
+                && !trump.isNoTrump()
+                && winningCard != null
+                && winningCard.getSuite() == trump.getSuite()
+                && firstPlay != trump.getSuite()
+                && noMatch;
+        if (restrictTrump) {
+            boolean hasLegalNonForbidden = false;
+            for (Card c : hand) {
+                if (c != lockedCard && !isForbiddenTrump(c, trump, winningCard)) {
+                    hasLegalNonForbidden = true;
+                    break;
+                }
+            }
+            if (!hasLegalNonForbidden) {
+                restrictTrump = false;
+            }
+        }
+        boolean[] legal = new boolean[hand.size()];
+        for (int i = 0; i < hand.size(); i++) {
+            Card c = hand.get(i);
+            legal[i] = c != lockedCard
+                    && (firstPlay == 'N' || noMatch || c.getSuite() == firstPlay)
+                    && (!restrictTrump || !isForbiddenTrump(c, trump, winningCard));
+        }
+        return legal;
+    }
+    boolean canOpenTrump(char firstPlay, Trump trump) {
+        if (!trump.checkHidden() || firstPlay == 'N') return false;
+        return !hasPlayableSuite(firstPlay, trump.getLockedCard());
+    }
+    Card useCard(GameUI ui, char currSuite, Trump trump, boolean rev, Card[] cards, int startPlayer, int i, List<Card> used, Card winningCard) {
+        boolean[] legalMoves = getLegalMoves(currSuite, trump, winningCard);
+        boolean openTrumpAllowed = canOpenTrump(currSuite, trump);
+        int k = ui.chooseOption(hand, legalMoves, openTrumpAllowed, trump, name, rev, cards, startPlayer, i, used);
+        if (k == 8) return trump;
         return hand.remove(k);
     }
     void handClear(List<Card> cards) {

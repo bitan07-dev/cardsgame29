@@ -11,6 +11,12 @@ public class GameHandling {
     static Player[] players = new Player[4];
     static List<Card> cards = new ArrayList<>();
 
+    private static void resetHands() {
+        for (int i = 0; i < 4; i++) {
+            players[(i + currentRound) % 4].handClear(cards);
+        }
+    }
+
     static void startRound(GameUI ui) {
         for(int i=0;i<numberOfShuffles;i++) {
             DeckOps.cutAdd(cards);
@@ -27,18 +33,13 @@ public class GameHandling {
             }
         }
         if(stop) {
-            for(int i=0;i<4;i++) {
-                players[(i+currentRound)%4].handClear(cards);
-            }
+            resetHands();
             ui.sendInvalidRoundMsg();
             return;
         }
         int[] bid = Bidder.bidding(ui,players,currentRound);
-        int[] hands = {0,0};
         if(bid[0]==0) {
-            for(int i=0;i<4;i++) {
-                players[(i+currentRound)%4].handClear(cards);
-            }
+            resetHands();
             ui.sendAllPlayersPassedMsg();
             return;
         }
@@ -58,9 +59,7 @@ public class GameHandling {
             }
         }
         if(stop) {
-            for(int i=0;i<4;i++) {
-                players[(i+currentRound)%4].handClear(cards);
-            }
+            resetHands();
             ui.sendInvalidRoundMsg();
             return;
         }
@@ -68,9 +67,7 @@ public class GameHandling {
             int trumpCount = players[bid[1]].countSuite(trump.getSuite());
             if ((!trump.isSeventhCard() && trumpCount == 0)
                     || (trump.isSeventhCard() && trumpCount <= 1)) {
-                for (int i = 0; i < 4; i++) {
-                    players[(i + currentRound) % 4].handClear(cards);
-                }
+                resetHands();
                 ui.sendNoTrumpSuiteCancelMsg(players[bid[1]], trump.isSeventhCard());
                 return;
             }
@@ -91,9 +88,7 @@ public class GameHandling {
         }
         if (singlePlayer != -1) {
             boolean won = Play.playSingleHand(ui, singlePlayer, singleReverse, players, used);
-            for (int i = 0; i < 4; i++) {
-                players[i].handClear(cards);
-            }
+            resetHands();
             cards.addAll(used);
             used.clear();
             int team = singlePlayer % 2;
@@ -128,17 +123,19 @@ public class GameHandling {
                 }
             }
         }
-        int[] pairTeam = {-1};
-        int[] points = Play.play(ui,currentRound%4,trump,players,used,hands,pairHolder,pairTeam);
+        RoundResult result = Play.play(ui, currentRound % 4, trump, players, used, pairHolder);
         cards.addAll(used);
         used.clear();
         if (trump.checkHidden()) {
             ui.sendTrumpNeverOpenedMsg();
             return;
         }
+        int[] points = result.points();
+        int[] hands = result.hands();
+        int pairTeam = result.pairTeam();
         int target = bid[0];
-        if (pairTeam[0] != -1 && hands[pairTeam[0]] > 0) {
-            if (pairTeam[0] == biddersTeam) {
+        if (pairTeam != -1 && hands[pairTeam] > 0) {
+            if (pairTeam == biddersTeam) {
                 target = Math.max(16, target - 4);
             } else {
                 target = Math.min(28, target + 4);

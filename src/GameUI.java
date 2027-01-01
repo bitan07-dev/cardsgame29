@@ -13,8 +13,8 @@ public interface GameUI {
 
     int askSingleHand(List<Card> hand, String name);
 
-    int chooseOption(List<Card> hand, char firstPlay, Trump trump, String name,
-                     boolean rev, Card[] cards, int startPlayer, int n, List<Card> used, Card winningCard);
+    int chooseOption(List<Card> hand, boolean[] legalMoves, boolean canOpenTrump, Trump trump, String name,
+                     boolean rev, Card[] cards, int startPlayer, int n, List<Card> used);
 
     void sendAllPlayersPassedMsg();
 

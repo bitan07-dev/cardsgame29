@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>29 Card Game — Online 4-Player</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script src="engine.js" defer></script>
+  <script src="network.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- LOBBY OVERLAY -->
+  <div id="lobby-screen" class="overlay">
+    <div class="lobby-card">
+      <div class="brand">
+        <span class="suit-row">♠ ♥ ♦ ♣</span>
+        <h1>Card 29</h1>
+        <p class="subtitle">4-Player Online Multiplayer</p>
+      </div>
+
+      <div id="lobby-setup">
+        <label class="field">
+          <span>Your Name</span>
+          <input id="player-name" type="text" maxlength="16" placeholder="e.g. Bitan" />
+        </label>
+
+        <div class="lobby-actions">
+          <button id="btn-create-room" class="btn primary">Create Online Room</button>
+          <div class="join-row">
+            <input id="room-code-input" type="text" maxlength="12" placeholder="Room code" />
+            <button id="btn-join-room" class="btn secondary">Join</button>
+          </div>
+          <div class="divider"><span>or test locally</span></div>
+          <button id="btn-local-demo" class="btn ghost">Local 4-Seat Preview (Pass &amp; Play)</button>
+        </div>
+        <p id="lobby-error" class="error-text hidden"></p>
+      </div>
+
+      <div id="lobby-waiting" class="hidden">
+        <div class="room-banner">
+          <span>Room Code</span>
+          <div class="code-row">
+            <strong id="display-room-code">------</strong>
+            <button id="btn-copy-code" class="btn small">Copy</button>
+          </div>
+          <small>Share this code with 3 friends (Team 0: Seats 1 &amp; 3 · Team 1: Seats 2 &amp; 4)</small>
+        </div>
+
+        <ul id="seat-list" class="seat-list"></ul>
+
+        <div class="waiting-footer">
+          <button id="btn-start-online" class="btn primary hidden" disabled>Start Match (4/4)</button>
+          <p id="waiting-status" class="muted">Waiting for players to join...</p>
+          <button id="btn-leave-room" class="btn ghost small">Leave Room</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN GAME TABLE -->
+  <div id="game-screen" class="game-screen hidden">
+    <!-- TOP HUD -->
+    <header class="hud">
+      <div class="hud-group">
+        <div class="pill">Round <strong id="hud-round">1</strong>/24</div>
+        <div class="pill score-pill">
+          <span class="team0">T0: <strong id="hud-score-0">0</strong></span>
+          <span class="sep">:</span>
+          <span class="team1">T1: <strong id="hud-score-1">0</strong></span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="pill">Bid: <strong id="hud-bid">—</strong></div>
+        <div class="pill">Stake: <strong id="hud-stake">1x</strong></div>
+        <div class="pill trump-pill">Trump: <strong id="hud-trump">Hidden</strong></div>
+        <div class="pill">Tricks: <strong id="hud-tricks">0 - 0</strong></div>
+      </div>
+
+      <div class="hud-group">
+        <button id="btn-last-hand" class="btn small secondary hidden">Last Hand</button>
+        <div id="local-seat-switcher" class="seat-switcher hidden"></div>
+      </div>
+    </header>
+
+    <!-- TABLE ARENA -->
+    <main class="table-arena">
+      <!-- NORTH (Partner) -->
+      <section class="seat seat-north">
+        <div class="seat-badge" id="badge-north">
+          <span class="seat-name" id="name-north">Partner</span>
+          <span class="seat-meta" id="meta-north">8 cards</span>
+        </div>
+        <div class="opponent-hand horizontal" id="hand-north"></div>
+      </section>
+
+      <!-- WEST -->
+      <section class="seat seat-west">
+        <div class="seat-badge" id="badge-west">
+          <span class="seat-name" id="name-west">West</span>
+          <span class="seat-meta" id="meta-west">8 cards</span>
+        </div>
+        <div class="opponent-hand vertical" id="hand-west"></div>
+      </section>
+
+      <!-- CENTER FELT & TRICK AREA -->
+      <section class="center-felt">
+        <div id="status-banner" class="status-banner">Welcome to Card 29</div>
+
+        <div class="trick-board">
+          <div class="trick-slot slot-north" id="slot-north"></div>
+          <div class="trick-slot slot-west" id="slot-west"></div>
+          <div class="trick-slot slot-east" id="slot-east"></div>
+          <div class="trick-slot slot-south" id="slot-south"></div>
+        </div>
+
+        <div id="private-notice" class="private-notice hidden"></div>
+      </section>
+
+      <!-- EAST -->
+      <section class="seat seat-east">
+        <div class="seat-badge" id="badge-east">
+          <span class="seat-name" id="name-east">East</span>
+          <span class="seat-meta" id="meta-east">8 cards</span>
+        </div>
+        <div class="opponent-hand vertical" id="hand-east"></div>
+      </section>
+
+      <!-- SOUTH (Active / Local Player) -->
+      <section class="seat seat-south">
+        <div id="action-bar" class="action-bar hidden"></div>
+        <div class="player-hand" id="hand-south"></div>
+        <div class="seat-badge south-badge" id="badge-south">
+          <span class="seat-name" id="name-south">You</span>
+          <span class="seat-meta" id="meta-south">Team 0</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- TOAST FEED -->
+    <div id="toast-container" class="toast-container"></div>
+  </div>
+
+  <!-- MODAL (Last Hand / Round End / Match Over) -->
+  <div id="modal-overlay" class="overlay hidden">
+    <div class="modal-card">
+      <h2 id="modal-title">Notice</h2>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-actions" class="modal-actions"></div>
+    </div>
+  </div>
+</body>
+</html>

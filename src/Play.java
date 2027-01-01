@@ -1,9 +1,11 @@
-import java.util.Arrays;
 import java.util.List;
 
 public class Play {
-    static int[] points = {0,0};
-    public static int[] play(GameUI ui,int startPlayer,Trump trump,Player[] players, List<Card> used,int[] hands,int pairHolder,int[] pairTeam) {
+    public static RoundResult play(GameUI ui, int startPlayer, Trump trump, Player[] players, List<Card> used, int pairHolder) {
+        int[] points = {0, 0};
+        int[] hands = {0, 0};
+        int pairTeam = -1;
+
         for (int j = 0; j < 8; j++) {
             int winner = startPlayer;
             char currentSuite = 'N';
@@ -19,20 +21,20 @@ public class Play {
                         trump.openTrump();
                     }
                     Card winningCard = (i > 0) ? cards[winner] : null;
-                    cards[currentPlayer] = players[currentPlayer].useCard(ui,currentSuite, trump, rev, cards, startPlayer, i, used, winningCard);
+                    cards[currentPlayer] = players[currentPlayer].useCard(ui, currentSuite, trump, rev, cards, startPlayer, i, used, winningCard);
                     if (cards[currentPlayer] == trump) {
                         trump.setReverse(false);
                         trump.openTrump();
-                        cards[currentPlayer] = players[currentPlayer].useCard(ui,trump.getSuite(), trump, rev, cards, startPlayer, i, used, winningCard);
+                        cards[currentPlayer] = players[currentPlayer].useCard(ui, trump.getSuite(), trump, rev, cards, startPlayer, i, used, winningCard);
                     }
-                    if (currentPlayer == pairHolder && pairTeam[0] == -1
+                    if (currentPlayer == pairHolder && pairTeam == -1
                             && cards[currentPlayer].getSuite() == trump.getSuite()) {
                         int prio = cards[currentPlayer].getPriority();
                         if (prio == 3 || prio == 2) {
                             if (trump.checkHidden()) {
                                 pairHolder = -1;
                             } else {
-                                pairTeam[0] = currentPlayer % 2;
+                                pairTeam = currentPlayer % 2;
                                 ui.sendPairMsg(players[currentPlayer], trump.getSuite());
                             }
                         }
@@ -51,9 +53,7 @@ public class Play {
             ui.sendWinMsg(players[winner]);
             startPlayer = winner;
         }
-        int[] temp = Arrays.copyOf(points,2);
-        points[0] = points[1] = 0;
-        return temp;
+        return new RoundResult(points, hands, pairTeam);
     }
 
     public static boolean playSingleHand(GameUI ui, int singlePlayer, boolean reverse, Player[] players, List<Card> used) {
