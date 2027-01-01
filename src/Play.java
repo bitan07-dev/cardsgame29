@@ -35,6 +35,6 @@ public class Play {
             points[winner%2] += cards[i].getPoint();
         }
         TerminalHandler.sendWinMsg(players[winner]);
-        return play(playsLeft-1,winner,trump,players,used);
+        return play(playsLeft-1,winner,trump,players,used,hands);
     }
 }
