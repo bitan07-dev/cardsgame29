@@ -591,6 +591,9 @@
       onHostAction(seat, action) {
         handleEngineAction(seat, action);
       },
+      onHostSync(seat) {
+        if (engine) network.sendStateToSeat(seat, engine);
+      },
     });
 
     $('btn-create-room').onclick = () => {
