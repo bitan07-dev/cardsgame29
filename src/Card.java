@@ -22,6 +22,11 @@ public class Card {
         priority = 7 - n%8;
     }
 
+    @Override
+    public String toString() {
+        return face + "(" + suite + ")";
+    }
+
     public char getFace() {
         return face;
     }

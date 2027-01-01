@@ -16,11 +16,11 @@ public class Play {
         try {
             for (int i = 0; i < 4; i++) {
                 int currentPlayer = (startPlayer+i)%4;
-                cards[currentPlayer] = players[currentPlayer].useCard(currentSuite,trump,rev);
+                cards[currentPlayer] = players[currentPlayer].useCard(currentSuite,trump,rev,cards,startPlayer,i);
                 if(cards[currentPlayer] == trump) {
                     trump.setReverse(false);
                     trump.openTrump();
-                    cards[currentPlayer] = players[currentPlayer].useCard(trump.getSuite(),trump,rev);
+                    cards[currentPlayer] = players[currentPlayer].useCard(trump.getSuite(),trump,rev,cards,startPlayer,i);
                 }
                 if(i > 0) winner = Decider.selectWinner(cards,winner,currentPlayer,trump);
                 else currentSuite = cards[startPlayer].getSuite();

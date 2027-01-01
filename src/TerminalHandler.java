@@ -23,15 +23,12 @@ public class TerminalHandler {
     public static void showCards(List<Card> cards,String s) {
         System.out.println(s);
         for (Card card : cards) {
-            System.out.printf(card.getFace() + " ");
-        }
-        System.out.println();
-        for (Card card : cards) {
-            System.out.printf(card.getSuite() + " ");
+            System.out.printf(card + " ");
         }
         System.out.println();
     }
-    public static int chooseOption(List<Card> hand,char firstPlay,Trump trump,String name,boolean rev) {
+    public static int chooseOption(List<Card> hand,char firstPlay,Trump trump,String name,
+                                   boolean rev,Card[] cards,int startPlayer,int n) {
         boolean noMatch = (firstPlay != 'N');
         int choice = -1;
         showCards(hand,"Your ("+name+") hand: ");
@@ -40,22 +37,27 @@ public class TerminalHandler {
         }
         for(int i = 0; i < hand.size(); i++) {
             if (firstPlay == 'N' ||noMatch || hand.get(i).getSuite() == firstPlay) {
-                System.out.print(i+" ");
+                System.out.print(" "+i+"   ");
             }
             else {
-                System.out.print("  ");
+                System.out.print("     ");
             }
         }
         System.out.println();
+        if(n>0) System.out.print("Hand played: ");
+        for(int i = 0; i < n; i++) {
+            System.out.print(cards[(startPlayer+i)%4] + " ");
+        }
+        System.out.println();
         if(!trump.checkHidden()) {
-            System.out.println("The trump is:");
+            System.out.print("The trump is: ");
             System.out.printf("%c\t%s\n",trump.getSuite(),rev?"Reversed":"Not Reversed");
         }
         if(noMatch && trump.checkHidden()) {
             System.out.println("Enter T for Trump");
         }
         while(choice==-1) {
-            System.out.print("Enter choice("+0+"-"+(hand.size()-1)+" or T): ");
+            System.out.print("Enter choice(0-"+(hand.size()-1)+" or T): ");
             String in = scanner.nextLine();
             if(in.equals("T")) {
                 if(noMatch && trump.checkHidden()) {
@@ -86,7 +88,7 @@ public class TerminalHandler {
         return Integer.parseInt(in);
     }
     public static void sendAllPlayersPassedMsg() {
-        System.out.println("All players passed!, hence restarting the game");
+        System.out.println("All players passed! hence restarting the game");
     }
     public static Trump setTrump() {
         System.out.print("Set your suite(S/D/H/C): ");
