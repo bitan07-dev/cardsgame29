@@ -208,6 +208,10 @@ public class TerminalHandler implements GameUI {
         }
     }
 
+    public void sendTrumpNeverOpenedMsg() {
+        System.out.println("Round cancelled: trump was never opened during the round");
+    }
+
     public void sendSeventhCardMsg(Player bidder, Card seventhCard) {
         System.out.println("[" + bidder.getName() + " only] Your 7th card trump is: " + seventhCard
                 + " - locked until trump is revealed");

@@ -132,6 +132,10 @@ public class GameHandling {
         int[] points = Play.play(ui,currentRound%4,trump,players,used,hands,pairHolder,pairTeam);
         cards.addAll(used);
         used.clear();
+        if (trump.checkHidden()) {
+            ui.sendTrumpNeverOpenedMsg();
+            return;
+        }
         int target = bid[0];
         if (pairTeam[0] != -1 && hands[pairTeam[0]] > 0) {
             if (pairTeam[0] == biddersTeam) {

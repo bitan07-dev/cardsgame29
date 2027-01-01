@@ -22,6 +22,8 @@ public interface GameUI {
 
     void sendNoTrumpSuiteCancelMsg(Player bidder, boolean isSeventhCard);
 
+    void sendTrumpNeverOpenedMsg();
+
     void sendSeventhCardMsg(Player bidder, Card seventhCard);
 
     void sendWinMsg(Player winner);
