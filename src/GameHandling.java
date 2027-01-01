@@ -124,5 +124,7 @@ public class GameHandling {
             startRound(ui);
             currentRound++;
         }
+        int winningTeam = (score[0] > score[1]) ? 0 : (score[1] > score[0] ? 1 : -1);
+        ui.sendGameOverMsg(winningTeam, score, players, currentRound);
     }
 }

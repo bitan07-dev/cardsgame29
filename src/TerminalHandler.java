@@ -34,6 +34,16 @@ public class TerminalHandler implements GameUI {
     public void sendPairMsg(Player player, char trumpSuite) {
         System.out.println(player.getName() + " revealed the Pair (K+Q) of trump (" + trumpSuite + ")!");
     }
+    public void sendGameOverMsg(int winningTeam, int[] scores, Player[] players, int roundsPlayed) {
+        System.out.println("=== MATCH OVER ===");
+        if (winningTeam == -1) {
+            System.out.println("Match ended in a draw after " + roundsPlayed + " rounds!");
+        } else {
+            System.out.println("Team " + winningTeam + " (" + players[winningTeam].getName() + ", "
+                    + players[2 + winningTeam].getName() + ") won the match after " + roundsPlayed + " rounds!");
+        }
+        System.out.println("Final score - (0)->" + scores[0] + ":" + scores[1] + "<-(1)");
+    }
     public static void showCards(List<Card> cards,String s) {
         System.out.println(s);
         for (Card card : cards) {
