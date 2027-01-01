@@ -19,8 +19,8 @@ public class Player {
         hand.addAll(Top4);
         Top4.clear();
     }
-    Card useCard(char currSuite, Trump trump) {
-        int k = TerminalHandler.chooseOption(hand,currSuite,trump,name);
+    Card useCard(char currSuite, Trump trump,boolean rev) {
+        int k = TerminalHandler.chooseOption(hand,currSuite,trump,name,rev);
         if(k == 8) return trump;
         return hand.remove(k);
     }

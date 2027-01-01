@@ -13,7 +13,8 @@ public class TerminalHandler {
         return scanner.nextLine();
     }
     public static void sendEndMsg(boolean win,int bidders, int[] points,int[] scores, Player[] players) {
-        System.out.println("Team "+bidders+"("+players[bidders].getName()+","+players[2+bidders]+(win?") won ":") lost ")+"with points "+points[bidders]+":"+points[1-bidders]);
+        System.out.println("Team "+bidders+"("+players[bidders].getName()+","+players[2+bidders].getName()
+                            +(win?") won ":") lost ")+"with points "+points[bidders]+":"+points[1-bidders]);
         System.out.println("Current score - 0->"+scores[0]+":"+scores[1]+"<-1");
     }
     public static void sendWinMsg(Player winner) {
@@ -30,7 +31,7 @@ public class TerminalHandler {
         }
         System.out.println();
     }
-    public static int chooseOption(List<Card> hand,char firstPlay,Trump trump,String name) {
+    public static int chooseOption(List<Card> hand,char firstPlay,Trump trump,String name,boolean rev) {
         boolean noMatch = (firstPlay != 'N');
         int choice = -1;
         showCards(hand,"Your ("+name+") hand: ");
@@ -48,7 +49,7 @@ public class TerminalHandler {
         System.out.println();
         if(!trump.checkHidden()) {
             System.out.println("The trump is:");
-            System.out.printf("%c\t%s\n",trump.getSuite(),trump.getReverse()?"Reversed":"Not Reversed");
+            System.out.printf("%c\t%s\n",trump.getSuite(),rev?"Reversed":"Not Reversed");
         }
         if(noMatch && trump.checkHidden()) {
             System.out.println("Enter T for Trump");

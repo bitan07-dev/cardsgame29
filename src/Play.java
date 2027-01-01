@@ -12,22 +12,22 @@ public class Play {
         int winner = startPlayer;
         char currentSuite = 'N';
         Card[] cards = new Card[4];
-        boolean temp = trump.getReverse();
+        boolean rev = trump.getReverse();
         try {
             for (int i = 0; i < 4; i++) {
                 int currentPlayer = (startPlayer+i)%4;
-                cards[currentPlayer] = players[currentPlayer].useCard(currentSuite,trump);
+                cards[currentPlayer] = players[currentPlayer].useCard(currentSuite,trump,rev);
                 if(cards[currentPlayer] == trump) {
                     trump.setReverse(false);
                     trump.openTrump();
-                    cards[currentPlayer] = players[currentPlayer].useCard(trump.getSuite(),trump);
+                    cards[currentPlayer] = players[currentPlayer].useCard(trump.getSuite(),trump,rev);
                 }
                 if(i > 0) winner = Decider.selectWinner(cards,winner,currentPlayer,trump);
                 else currentSuite = cards[startPlayer].getSuite();
             }
         }
         finally {
-            trump.setReverse(temp);
+            trump.setReverse(rev);
         }
         for(int i = 0; i < 4; i++) {
             used.add(cards[i]);
