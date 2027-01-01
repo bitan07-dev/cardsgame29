@@ -14,6 +14,8 @@ public interface GameUI {
 
     void sendAllPlayersPassedMsg();
 
+    void sendInvalidRoundMsg();
+
     void sendWinMsg(Player winner);
 
     void sendEndMsg(boolean win, int bidders, int target, int[] points, int[] scores, Player[] players);

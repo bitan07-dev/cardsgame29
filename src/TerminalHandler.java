@@ -140,6 +140,11 @@ public class TerminalHandler implements GameUI {
     public void sendAllPlayersPassedMsg() {
         System.out.println("All players passed! hence restarting the game");
     }
+
+    public void sendInvalidRoundMsg() {
+        System.out.println("Game invalid since one player has no point cards or has all jacks or has all same suite cards");
+    }
+
     public Trump setTrump(List<Card> cards, String name) {
         char s;
         showCards(cards,"Your ("+name+") hand: ");

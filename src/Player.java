@@ -14,6 +14,17 @@ public class Player {
     public Trump setTrump(GameUI ui) {
         return ui.setTrump(hand,name);
     }
+    boolean isInvalidHand() {
+        int points = 0, jacks = 0;
+        char firstSuite = hand.getFirst().getSuite();
+        boolean sameSuite = true;
+        for (Card c : hand) {
+            points += c.getPoint();
+            if (c.getPriority() == 7) jacks++; // J has priority 7
+            if (c.getSuite() != firstSuite) sameSuite = false;
+        }
+        return points == 0 || jacks == 4 || sameSuite;
+    }
     void deal(List<Card> cards) {
         List<Card> Top4 = cards.subList(0,4);
         hand.addAll(Top4);

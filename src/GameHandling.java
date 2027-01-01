@@ -18,7 +18,21 @@ public class GameHandling {
         for(int i=0;i<4;i++) {
             players[(i+currentRound)%4].deal(cards);
         }
+        boolean stop = false;
         List<Card> used = new ArrayList<>();
+        for(Player p : players) {
+            if(p.isInvalidHand()) {
+                stop = true;
+                break;
+            }
+        }
+        if(stop) {
+            for(int i=0;i<4;i++) {
+                players[(i+currentRound)%4].handClear(cards);
+            }
+            ui.sendInvalidRoundMsg();
+            return;
+        }
         int[] bid = Bidder.bidding(ui,players,currentRound);
         int[] hands = {0,0};
         if(bid[0]==0) {
@@ -32,6 +46,19 @@ public class GameHandling {
         Trump trump = players[bid[1]].setTrump(ui);
         for(int i=0;i<4;i++) {
             players[(i+currentRound)%4].deal(cards);
+        }
+        for(Player p : players) {
+            if(p.isInvalidHand()) {
+                stop = true;
+                break;
+            }
+        }
+        if(stop) {
+            for(int i=0;i<4;i++) {
+                players[(i+currentRound)%4].handClear(cards);
+            }
+            ui.sendInvalidRoundMsg();
+            return;
         }
         int[] points = Play.play(ui,currentRound%4,trump,players,used,hands);
         cards.addAll(used);
