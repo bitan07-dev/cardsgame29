@@ -601,9 +601,26 @@
       network.joinRoom(code, name);
     };
 
-    $('btn-copy-code').onclick = () => {
-      navigator.clipboard?.writeText($('display-room-code').textContent);
+    $('btn-copy-code').onclick = async () => {
+      const code = $('display-room-code').textContent.trim();
+      const btn = $('btn-copy-code');
+      try {
+        await navigator.clipboard.writeText(code);
+      } catch {
+        const tmp = document.createElement('textarea');
+        tmp.value = code;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        tmp.remove();
+      }
+      btn.textContent = '✓ Copied';
+      btn.classList.add('copied');
       showToast('Room code copied!');
+      setTimeout(() => {
+        btn.textContent = '📋 Copy';
+        btn.classList.remove('copied');
+      }, 1800);
     };
 
     $('btn-leave-room').onclick = () => {

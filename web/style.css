@@ -223,6 +223,22 @@ input[type="text"]:focus {
   color: var(--gold);
 }
 
+.copy-btn {
+  border-color: rgba(245, 185, 66, 0.45);
+  color: var(--gold);
+  background: rgba(245, 185, 66, 0.14);
+}
+
+.copy-btn:hover:not(:disabled) {
+  background: rgba(245, 185, 66, 0.25);
+}
+
+.copy-btn.copied {
+  background: rgba(74, 222, 128, 0.2);
+  border-color: #4ade80;
+  color: #86efac;
+}
+
 .seat-list {
   list-style: none;
   display: flex;
