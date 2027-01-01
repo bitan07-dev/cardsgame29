@@ -644,11 +644,13 @@
     $('btn-start-online').onclick = () => {
       const names = network.getSeatList();
       if (names.some((n) => !n)) return;
-      engine = new Card29Engine(
-        names,
-        (eng) => network.broadcastStates(eng),
-        (msg) => network.broadcastToast(msg)
-      );
+      network.startOnlineMatch(() => {
+        engine = new Card29Engine(
+          names,
+          (eng) => network.broadcastStates(eng),
+          (msg) => network.broadcastToast(msg)
+        );
+      });
     };
 
     $('btn-local-demo').onclick = () => {

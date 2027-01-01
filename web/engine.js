@@ -809,4 +809,7 @@
   }
 
   global.Card29Engine = Card29Engine;
-})(window);
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = Card29Engine;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

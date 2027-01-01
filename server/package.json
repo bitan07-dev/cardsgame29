@@ -1,0 +1,15 @@
+{
+  "name": "card29-server",
+  "version": "1.0.0",
+  "description": "Authoritative 4-player WebSocket backend for Card 29",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
