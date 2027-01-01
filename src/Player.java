@@ -30,8 +30,8 @@ public class Player {
         hand.addAll(Top4);
         Top4.clear();
     }
-    Card useCard(GameUI ui, char currSuite, Trump trump,boolean rev,Card[] cards,int startPlayer,int i,List<Card> used) {
-        int k = ui.chooseOption(hand,currSuite,trump,name,rev,cards,startPlayer,i,used);
+    Card useCard(GameUI ui, char currSuite, Trump trump,boolean rev,Card[] cards,int startPlayer,int i,List<Card> used,Card winningCard) {
+        int k = ui.chooseOption(hand,currSuite,trump,name,rev,cards,startPlayer,i,used,winningCard);
         if(k == 8) return trump;
         return hand.remove(k);
     }

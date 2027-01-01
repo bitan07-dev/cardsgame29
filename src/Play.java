@@ -18,11 +18,12 @@ public class Play {
                         trump.setReverse(false);
                         trump.openTrump();
                     }
-                    cards[currentPlayer] = players[currentPlayer].useCard(ui,currentSuite, trump, rev, cards, startPlayer, i, used);
+                    Card winningCard = (i > 0) ? cards[winner] : null;
+                    cards[currentPlayer] = players[currentPlayer].useCard(ui,currentSuite, trump, rev, cards, startPlayer, i, used, winningCard);
                     if (cards[currentPlayer] == trump) {
                         trump.setReverse(false);
                         trump.openTrump();
-                        cards[currentPlayer] = players[currentPlayer].useCard(ui,trump.getSuite(), trump, rev, cards, startPlayer, i, used);
+                        cards[currentPlayer] = players[currentPlayer].useCard(ui,trump.getSuite(), trump, rev, cards, startPlayer, i, used, winningCard);
                     }
                     if (currentPlayer == pairHolder && pairTeam[0] == -1
                             && cards[currentPlayer].getSuite() == trump.getSuite()) {

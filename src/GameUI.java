@@ -12,7 +12,7 @@ public interface GameUI {
     boolean askDouble(int nextStake, List<Card> hand, String name, int bid);
 
     int chooseOption(List<Card> hand, char firstPlay, Trump trump, String name,
-                     boolean rev, Card[] cards, int startPlayer, int n, List<Card> used);
+                     boolean rev, Card[] cards, int startPlayer, int n, List<Card> used, Card winningCard);
 
     void sendAllPlayersPassedMsg();
 
