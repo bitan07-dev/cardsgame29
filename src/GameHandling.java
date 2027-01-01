@@ -11,7 +11,7 @@ public class GameHandling {
     static Player[] players = new Player[4];
     static List<Card> cards = new ArrayList<>();
 
-    static void startRound() {
+    static void startRound(GameUI ui) {
         for(int i=0;i<numberOfShuffles;i++) {
             DeckOps.cutAdd(cards);
         }
@@ -19,42 +19,42 @@ public class GameHandling {
             players[(i+currentRound)%4].deal(cards);
         }
         List<Card> used = new ArrayList<>();
-        int[] bid = Bidder.bidding(players,currentRound);
+        int[] bid = Bidder.bidding(ui,players,currentRound);
         int[] hands = {0,0};
         if(bid[0]==0) {
             for(int i=0;i<4;i++) {
                 players[(i+currentRound)%4].handClear(cards);
             }
-            TerminalHandler.sendAllPlayersPassedMsg();
+            ui.sendAllPlayersPassedMsg();
             return;
         }
         int biddersTeam = bid[1]%2;
-        Trump trump = players[bid[1]].setTrump();
+        Trump trump = players[bid[1]].setTrump(ui);
         for(int i=0;i<4;i++) {
             players[(i+currentRound)%4].deal(cards);
         }
-        int[] points = Play.play(8,currentRound%4,trump,players,used,hands);
+        int[] points = Play.play(ui,currentRound%4,trump,players,used,hands);
         cards.addAll(used);
         used.clear();
         if(points[biddersTeam]>=bid[0]) {
             score[biddersTeam]++;
             if(hands[biddersTeam]==8) score[biddersTeam]++;
-            TerminalHandler.sendEndMsg(true,biddersTeam,bid[0],points,score,players);
+            ui.sendEndMsg(true,biddersTeam,bid[0],points,score,players);
         }
         else {
             score[biddersTeam]--;
             if(hands[biddersTeam]==0) score[biddersTeam]--;
-            TerminalHandler.sendEndMsg(false,biddersTeam,bid[0],points,score,players);
+            ui.sendEndMsg(false,biddersTeam,bid[0],points,score,players);
         }
     }
-    public static void startGame() {
+    public static void startGame(GameUI ui) {
         cards.clear();
         for(int i=0;i<32;i++) {
             cards.add(new Card(i));
         }
         Collections.shuffle(cards);
         for(int i=0;i<4;i++){
-            players[i]=new Player(TerminalHandler.retrieveName(i));
+            players[i]=new Player(ui.retrieveName(i));
         }
         score[0] = 0;
         score[1] = 0;
@@ -62,7 +62,7 @@ public class GameHandling {
         while(currentRound < maxRounds
                 && Math.max(score[0],score[1])<6
                 && Math.min(score[0],score[1])>-6){
-            startRound();
+            startRound(ui);
             currentRound++;
         }
     }

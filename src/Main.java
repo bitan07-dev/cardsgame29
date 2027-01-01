@@ -1,7 +1,8 @@
 void main() {
+    GameUI ui = new TerminalHandler();
     while(true){
-        if(TerminalHandler.askContinue()){
-            GameHandling.startGame();
+        if(ui.askContinue()){
+            GameHandling.startGame(ui);
         }
         else break;
     }

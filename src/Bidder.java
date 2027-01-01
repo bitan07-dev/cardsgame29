@@ -2,16 +2,16 @@ public class Bidder {
     static final int startingBid = 16;
     static final int endingBid = 28;
 
-    private static int getValidBid(Player player, int minBid) {
+    private static int getValidBid(GameUI ui, Player player, int minBid) {
         while (true) {
-            int v = player.bid(minBid);
+            int v = player.bid(ui,minBid);
             if (v == 0 || (v >= minBid && v <= endingBid)) {
                 return v;
             }
         }
     }
 
-    static int[] bidding(Player[] players, int currentRound) {
+    static int[] bidding(GameUI ui, Player[] players, int currentRound) {
         int holder = currentRound % 4;
         int bid = 0;
         int challenger = -1;
@@ -27,7 +27,7 @@ public class Bidder {
             }
 
             if (bid == 0) {
-                int v = getValidBid(players[holder], startingBid);
+                int v = getValidBid(ui,players[holder], startingBid);
                 if (v == 0) {
                     out[holder] = true;
                     left--;
@@ -40,7 +40,7 @@ public class Bidder {
                 continue;
             }
 
-            int c = getValidBid(players[challenger], bid + 1);
+            int c = getValidBid(ui,players[challenger], bid + 1);
             if (c == 0) {
                 out[challenger] = true;
                 left--;
@@ -49,7 +49,7 @@ public class Bidder {
             }
             bid = c;
 
-            int h = getValidBid(players[holder], bid);
+            int h = getValidBid(ui,players[holder], bid);
             if (h == 0) {
                 out[holder] = true;
                 left--;
@@ -63,7 +63,7 @@ public class Bidder {
         }
 
         if (bid == 0) {
-            int v = getValidBid(players[holder], startingBid);
+            int v = getValidBid(ui,players[holder], startingBid);
             if (v == 0) {
                 return new int[] {0, -1};
             }

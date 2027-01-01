@@ -1,9 +1,9 @@
 import java.util.List;
 import java.util.Scanner;
 
-public class TerminalHandler {
+public class TerminalHandler implements GameUI {
     static Scanner scanner = new Scanner(System.in);
-    public static boolean askContinue() {
+    public boolean askContinue() {
         String in;
         while (true) {
             System.out.print("Would you wanna play(Y/n): ");
@@ -19,16 +19,16 @@ public class TerminalHandler {
             }
         }
     }
-    public static String retrieveName(int n) {
+    public String retrieveName(int n) {
         System.out.printf("Enter name of Player %d: ",n+1);
         return scanner.nextLine();
     }
-    public static void sendEndMsg(boolean win, int bidders, int target, int[] points,int[] scores, Player[] players) {
+    public void sendEndMsg(boolean win, int bidders, int target, int[] points, int[] scores, Player[] players) {
         System.out.println("Team "+bidders+"("+players[bidders].getName()+","+players[2+bidders].getName()
                             +(win?") won":") lost")+" bid with target "+target+" with points "+points[bidders]+":"+points[1-bidders]);
         System.out.println("Current score - (0)->"+scores[0]+":"+scores[1]+"<-(1)");
     }
-    public static void sendWinMsg(Player winner) {
+    public void sendWinMsg(Player winner) {
         System.out.println("Hand won by "+winner.getName());
     }
     public static void showCards(List<Card> cards,String s) {
@@ -38,8 +38,8 @@ public class TerminalHandler {
         }
         System.out.println();
     }
-    public static int chooseOption(List<Card> hand, char firstPlay, Trump trump, String name,
-                                   boolean rev, Card[] cards, int startPlayer, int n, List<Card> used) {
+    public int chooseOption(List<Card> hand, char firstPlay, Trump trump, String name,
+                            boolean rev, Card[] cards, int startPlayer, int n, List<Card> used) {
         boolean noMatch = (firstPlay != 'N');
         int choice = -1;
         showCards(hand,"Your ("+name+") hand: ");
@@ -113,7 +113,7 @@ public class TerminalHandler {
         }
         return choice;
     }
-    public static int retrieveBid(int start, List<Card> cards, String name) {
+    public int retrieveBid(int start, List<Card> cards, String name) {
         showCards(cards,"Your ("+name+") hand: ");
         while (true) {
             System.out.printf("Enter bid(%d-28/P to pass): ",start);
@@ -137,10 +137,10 @@ public class TerminalHandler {
             }
         }
     }
-    public static void sendAllPlayersPassedMsg() {
+    public void sendAllPlayersPassedMsg() {
         System.out.println("All players passed! hence restarting the game");
     }
-    public static Trump setTrump(List<Card> cards,String name) {
+    public Trump setTrump(List<Card> cards, String name) {
         char s;
         showCards(cards,"Your ("+name+") hand: ");
         while(true) {

@@ -11,16 +11,16 @@ public class Player {
     public String getName() {
         return name;
     }
-    public Trump setTrump() {
-        return TerminalHandler.setTrump(hand,name);
+    public Trump setTrump(GameUI ui) {
+        return ui.setTrump(hand,name);
     }
     void deal(List<Card> cards) {
         List<Card> Top4 = cards.subList(0,4);
         hand.addAll(Top4);
         Top4.clear();
     }
-    Card useCard(char currSuite, Trump trump,boolean rev,Card[] cards,int startPlayer,int i,List<Card> used) {
-        int k = TerminalHandler.chooseOption(hand,currSuite,trump,name,rev,cards,startPlayer,i,used);
+    Card useCard(GameUI ui, char currSuite, Trump trump,boolean rev,Card[] cards,int startPlayer,int i,List<Card> used) {
+        int k = ui.chooseOption(hand,currSuite,trump,name,rev,cards,startPlayer,i,used);
         if(k == 8) return trump;
         return hand.remove(k);
     }
@@ -28,7 +28,7 @@ public class Player {
         cards.addAll(hand);
         hand.clear();
     }
-    int bid(int start) {
-        return TerminalHandler.retrieveBid(start,hand,name);
+    int bid(GameUI ui, int start) {
+        return ui.retrieveBid(start,hand,name);
     }
 }
