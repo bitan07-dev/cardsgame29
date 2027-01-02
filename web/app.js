@@ -650,29 +650,37 @@
     const doubleNames = doubleEligible.map((s) => state.players[s].name).join(' & ');
     const singleNames = singleEligible.map((s) => state.players[s].name).join(', ');
 
-    const getDoubleSecs = () => Math.max(0, Math.ceil((doubleLocalDeadline - Date.now()) / 1000));
+    const getTimedSecs = () => Math.max(0, Math.ceil((doubleLocalDeadline - Date.now()) / 1000));
     if (state.phase === 'ASK_DOUBLE' && state.doubleRemainingMs > 0) {
       doubleLocalDeadline = Date.now() + state.doubleRemainingMs;
+    } else if (state.phase === 'ASK_SINGLE' && state.singleRemainingMs > 0) {
+      doubleLocalDeadline = Date.now() + state.singleRemainingMs;
     } else {
       doubleLocalDeadline = 0;
     }
 
-    const updateDoubleText = () => {
-      const secs = getDoubleSecs();
-      const lbl = doubleLabels[state.nextStake] || `${state.nextStake}x`;
-      $('status-banner').textContent = canActDouble
-        ? `${lbl} (${state.nextStake} pts)? Decide in ${secs}s`
-        : `Waiting on ${doubleNames || activeName} for ${lbl} (${secs}s)...`;
-      const barTimer = $('double-timer-badge');
-      if (barTimer) barTimer.textContent = `${secs}s`;
+    const updateTimedText = () => {
+      const secs = getTimedSecs();
+      if (state.phase === 'ASK_DOUBLE') {
+        const lbl = doubleLabels[state.nextStake] || `${state.nextStake}x`;
+        $('status-banner').textContent = canActDouble
+          ? `${lbl} (${state.nextStake} pts)? Decide in ${secs}s`
+          : `Waiting on ${doubleNames || activeName} for ${lbl} (${secs}s)...`;
+        const barTimer = $('double-timer-badge');
+        if (barTimer) barTimer.textContent = `${secs}s`;
+      } else if (state.phase === 'ASK_SINGLE') {
+        $('status-banner').textContent = canActSingle
+          ? `Single Hand open to all — first to click plays! (${secs}s)`
+          : `Waiting on ${singleNames || activeName} for Single Hand (${secs}s)...`;
+        const barTimer = $('single-timer-badge');
+        if (barTimer) barTimer.textContent = `${secs}s`;
+      }
     };
 
     const phaseText = {
       BIDDING: isMyTurn ? `Your turn to bid (min ${state.minBid})` : `${activeName} is bidding...`,
       SET_TRUMP: isMyTurn ? 'Choose your Trump suit' : `${activeName} is setting Trump...`,
-      ASK_SINGLE: canActSingle
-        ? 'Single Hand open to all — first to click plays!'
-        : `Waiting on ${singleNames || activeName} for Single Hand...`,
+      ASK_SINGLE: '',
       ASK_DOUBLE: '',
       PLAY: isMyTurn
         ? state.canOpenTrump
@@ -684,15 +692,16 @@
       ROUND_END: 'Round Finished',
       MATCH_OVER: 'Match Over',
     };
-    if (state.phase === 'ASK_DOUBLE') {
-      updateDoubleText();
+    if (state.phase === 'ASK_DOUBLE' || state.phase === 'ASK_SINGLE') {
+      const timedPhase = state.phase;
+      updateTimedText();
       doubleCountdownTimer = setInterval(() => {
-        if (!latestState || latestState.phase !== 'ASK_DOUBLE') {
+        if (!latestState || latestState.phase !== timedPhase) {
           clearInterval(doubleCountdownTimer);
           doubleCountdownTimer = null;
           return;
         }
-        updateDoubleText();
+        updateTimedText();
       }, 250);
     } else {
       $('status-banner').textContent = phaseText[state.phase] || '';
@@ -841,7 +850,8 @@
 
     if (state.phase === 'ASK_SINGLE') {
       bar.classList.remove('hidden');
-      bar.innerHTML = `<span class="action-label">Single Hand (3 pts — first to click plays):</span>`;
+      const secs = Math.max(0, Math.ceil((doubleLocalDeadline - Date.now()) / 1000));
+      bar.innerHTML = `<span class="action-label">Single Hand (3 pts — first to click plays) <strong id="single-timer-badge">${secs}s</strong>:</span>`;
       [
         { mode: 0, text: 'Pass', cls: 'secondary' },
         { mode: 1, text: 'Single Hand', cls: 'primary' },
@@ -974,7 +984,10 @@
         if (typeof updatedSeat === 'number' && updatedSeat >= 0) mySeat = updatedSeat;
         renderWaitingSeats(lobby, network.isHost);
       },
-      onState(state) { renderState(state); },
+      onState(state) {
+        if (mode === 'ONLINE' && typeof state.seat === 'number') mySeat = state.seat;
+        renderState(state);
+      },
       onToast(msg) { showToast(msg); },
       onError(msg) {
         $('btn-create-room').disabled = false;
@@ -986,8 +999,16 @@
         showLobbyError(msg);
         showToast(msg);
       },
+      getEngineSnapshot() { return engine ? engine.serialize() : null; },
       onHostAction(seat, action) { handleEngineAction(seat, action); },
-      onHostSync(seat) { if (engine) network.sendStateToSeat(seat, engine); },
+      onHostSync(seat) {
+        if (engine) network.sendStateToSeat(seat, engine);
+        else network.sendLobbyToSeat(seat);
+      },
+      onHostResyncAll() {
+        if (engine) network.broadcastStates(engine);
+        else network.broadcastLobby();
+      },
       onBecomeHost(msg) {
         clearHostLeftCountdown(false);
         mySeat = msg.newHostSeat;

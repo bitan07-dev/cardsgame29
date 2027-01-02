@@ -97,6 +97,8 @@
       this.resolveTimer = null;
       this.doubleTimer = null;
       this.doubleDeadline = null;
+      this.singleTimer = null;
+      this.singleDeadline = null;
       this.doublePendingSeats = [];
       this.singlePendingSeats = [];
       this.startGame();
@@ -127,16 +129,25 @@
       this.doubleDeadline = null;
     }
 
+    clearSingleTimer() {
+      if (this.singleTimer) {
+        clearTimeout(this.singleTimer);
+        this.singleTimer = null;
+      }
+      this.singleDeadline = null;
+    }
+
     clearTimers() {
       if (this.resolveTimer) {
         clearTimeout(this.resolveTimer);
         this.resolveTimer = null;
       }
       this.clearDoubleTimer();
+      this.clearSingleTimer();
     }
 
     serialize() {
-      const skip = new Set(['onUpdate', 'onToast', 'resolveTimer', 'doubleTimer']);
+      const skip = new Set(['onUpdate', 'onToast', 'resolveTimer', 'doubleTimer', 'singleTimer']);
       const data = {};
       for (const key of Object.keys(this)) {
         if (!skip.has(key)) data[key] = this[key];
@@ -144,6 +155,10 @@
       data.doubleRemainingMs =
         this.phase === 'ASK_DOUBLE' && this.doubleDeadline
           ? Math.max(0, this.doubleDeadline - Date.now())
+          : 0;
+      data.singleRemainingMs =
+        this.phase === 'ASK_SINGLE' && this.singleDeadline
+          ? Math.max(0, this.singleDeadline - Date.now())
           : 0;
       return JSON.parse(JSON.stringify(data));
     }
@@ -155,6 +170,7 @@
       eng.onToast = onToast || (() => {});
       eng.resolveTimer = null;
       eng.doubleTimer = null;
+      eng.singleTimer = null;
 
       if (eng.phase === 'ASK_DOUBLE') {
         const remaining = Math.max(1000, eng.doubleRemainingMs || 10000);
@@ -165,6 +181,16 @@
             eng.clearDoubleTimer();
             eng.doublePendingSeats = [];
             eng.dealRemainingAndCheckSingle();
+          }
+        }, remaining);
+      } else if (eng.phase === 'ASK_SINGLE') {
+        const remaining = Math.max(1000, eng.singleRemainingMs || 10000);
+        eng.singleDeadline = Date.now() + remaining;
+        eng.singleTimer = setTimeout(() => {
+          if (eng.phase === 'ASK_SINGLE') {
+            eng.clearSingleTimer();
+            eng.singlePendingSeats = [];
+            eng.beginNormalPlay();
           }
         }, remaining);
       } else if (eng.phase === 'TRICK_RESOLVE') {
@@ -520,15 +546,26 @@
         }
       }
 
+      this.clearSingleTimer();
       this.singlePendingSeats = [0, 1, 2, 3].map((i) => (this.currentRound + i) % 4);
       this.phase = 'ASK_SINGLE';
       this.activePlayer = this.singlePendingSeats[0];
-      this.emit('Last 4 cards dealt! Single Hand is open to all players.');
+      const DURATION_MS = 10000;
+      this.singleDeadline = Date.now() + DURATION_MS;
+      this.singleTimer = setTimeout(() => {
+        if (this.phase === 'ASK_SINGLE') {
+          this.clearSingleTimer();
+          this.singlePendingSeats = [];
+          this.beginNormalPlay();
+        }
+      }, DURATION_MS);
+      this.emit('Last 4 cards dealt! 10s to claim Single Hand (open to all)...');
     }
 
     submitSingleHand(seat, mode) {
       if (this.phase !== 'ASK_SINGLE' || !this.singlePendingSeats.includes(seat)) return;
       if (mode === 1 || mode === 2) {
+        this.clearSingleTimer();
         this.singlePendingSeats = [];
         this.singlePlayer = seat;
         this.singleReverse = mode === 2;
@@ -555,6 +592,7 @@
       }
       this.singlePendingSeats = this.singlePendingSeats.filter((s) => s !== seat);
       if (this.singlePendingSeats.length === 0) {
+        this.clearSingleTimer();
         this.beginNormalPlay();
       } else {
         this.activePlayer = this.singlePendingSeats[0];
@@ -907,6 +945,7 @@
         doubleEligibleSeats: this.phase === 'ASK_DOUBLE' ? [...(this.doublePendingSeats || [])] : [],
         doubleRemainingMs: this.phase === 'ASK_DOUBLE' && this.doubleDeadline ? Math.max(0, this.doubleDeadline - Date.now()) : 0,
         singleEligibleSeats: this.phase === 'ASK_SINGLE' ? [...(this.singlePendingSeats || [])] : [],
+        singleRemainingMs: this.phase === 'ASK_SINGLE' && this.singleDeadline ? Math.max(0, this.singleDeadline - Date.now()) : 0,
         handsWon: [...this.handsWon],
         roundPoints: [...this.roundPoints],
         pairTeam: this.pairTeam,

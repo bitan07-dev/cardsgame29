@@ -202,14 +202,18 @@
     }
 
     // Called on host when leaving gracefully: picks a random connected guest to become the new host
-    migrateHostOnLeave() {
-      if (!this.isHost || !this.client || !this.client.connected || !this.roomCode) return;
+    migrateHostOnLeave(onFlushed) {
+      if (!this.isHost || !this.client || !this.client.connected || !this.roomCode) {
+        if (onFlushed) onFlushed();
+        return;
+      }
       const candidates = [];
       for (let i = 0; i < 4; i++) {
         if (i !== this.hostSeat && this.seats[i]) candidates.push(i);
       }
       if (candidates.length === 0) {
         // Last player in the room is leaving — room ends naturally
+        if (onFlushed) onFlushed();
         return;
       }
       const newHostSeat = candidates[Math.floor(Math.random() * candidates.length)];
@@ -225,8 +229,9 @@
         if (s && s.prefPartnerClientId === oldHostCid) s.prefPartnerClientId = null;
       }
       const nextVacated = { ...this.vacatedSeatByClientId, [oldHostCid]: oldHostSeat };
+      const liveSnap = this.cb.getEngineSnapshot ? this.cb.getEngineSnapshot() : this.lastEngineSnapshot;
 
-      this.publish(this.topicAll(), {
+      const payload = JSON.stringify({
         type: 'HOST_MIGRATE',
         newHostSeat,
         newHostClientId,
@@ -235,8 +240,17 @@
         seats: nextSeats,
         vacatedSeatByClientId: nextVacated,
         lobbySettings: { ...this.lobbySettings },
-        snapshot: this.lastEngineSnapshot,
+        snapshot: liveSnap || this.lastEngineSnapshot,
       });
+      let done = false;
+      const finish = () => {
+        if (!done) {
+          done = true;
+          if (onFlushed) onFlushed();
+        }
+      };
+      this.client.publish(this.topicAll(), payload, { qos: 1 }, finish);
+      if (onFlushed) setTimeout(finish, 600);
     }
 
     // Called on guests when the host disappears silently without sending HOST_MIGRATE
@@ -305,6 +319,14 @@
           this.startHostHeartbeats();
           this.broadcastLobby();
           if (this.cb.onBecomeHost) this.cb.onBecomeHost(msg);
+          this.publish(this.topicAll(), {
+            type: 'HOST_READY',
+            hostSeat: this.hostSeat,
+            hostClientId: this.clientId,
+          });
+          setTimeout(() => {
+            if (this.isHost && this.cb.onHostResyncAll) this.cb.onHostResyncAll();
+          }, 700);
         });
       }
     }
@@ -529,6 +551,12 @@
           this.markHostAlive();
           this.cb.onLobbyUpdate(this.getLobbyPayload(), this.mySeat);
         }
+      } else if (msg.type === 'HOST_READY') {
+        if (typeof msg.hostSeat === 'number') this.hostSeat = msg.hostSeat;
+        this.markHostAlive();
+        if (this.joined && this.roomCode) {
+          this.publish(this.topicHost(), { type: 'SYNC', clientId: this.clientId });
+        }
       } else if (msg.type === 'HOST_PING') {
         this.markHostAlive();
       } else if (msg.type === 'STATE') {
@@ -706,6 +734,17 @@
       this.publish(this.topicAll(), { type: 'LOBBY_UPDATE', lobby: this.getLobbyPayload() });
     }
 
+    sendLobbyToSeat(seat) {
+      if (seat === this.hostSeat) {
+        this.cb.onLobbyUpdate(this.getLobbyPayload(), this.mySeat);
+      } else if (this.seats[seat]) {
+        this.publish(this.topicClient(this.seats[seat].clientId), {
+          type: 'LOBBY_UPDATE',
+          lobby: this.getLobbyPayload(),
+        });
+      }
+    }
+
     sendStateToSeat(seat, engine) {
       if (seat === this.hostSeat) {
         this.cb.onState(engine.getStateForSeat(seat));
@@ -754,21 +793,36 @@
     destroy() {
       this.clearTimers();
       this.releaseWakeLock();
-      if (this.client && this.client.connected && this.roomCode) {
-        if (this.isHost) {
-          this.migrateHostOnLeave();
-        } else {
-          this.publish(this.topicHost(), { type: 'LEAVE', clientId: this.clientId });
+      const closingClient = this.client;
+      const wasConnected = !!(closingClient && closingClient.connected && this.roomCode);
+      const wasHost = this.isHost;
+      const hostTopic = this.roomCode ? this.topicHost() : null;
+      const leavePayload = JSON.stringify({ type: 'LEAVE', clientId: this.clientId });
+
+      const closeSocket = () => {
+        if (closingClient) {
+          try { closingClient.end(false); } catch {}
         }
+      };
+
+      if (wasConnected && wasHost) {
+        this.migrateHostOnLeave(closeSocket);
+      } else if (wasConnected && hostTopic) {
+        let done = false;
+        const finish = () => {
+          if (!done) { done = true; closeSocket(); }
+        };
+        closingClient.publish(hostTopic, leavePayload, { qos: 1 }, finish);
+        setTimeout(finish, 500);
+      } else {
+        closeSocket();
       }
+
+      this.client = null;
       this.joined = false;
       this.isHost = false;
       this.migrating = false;
       this.lastEngineSnapshot = null;
-      if (this.client) {
-        try { this.client.end(false); } catch {}
-        this.client = null;
-      }
     }
   }
 
