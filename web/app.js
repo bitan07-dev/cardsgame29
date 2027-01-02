@@ -15,7 +15,7 @@
   let lastPairAnnounceId = null;
   let splashTimer = null;
   let lastConfettiModal = null;
-  let useGridHand = true;
+  let useGridHand = false;
 
   const $ = (id) => document.getElementById(id);
 
@@ -262,6 +262,7 @@
 
     // Top meta chips
     $('hud-round').textContent = Math.min(state.currentRound + 1, state.maxRounds);
+    $('hud-max-rounds').textContent = state.maxRounds;
     const stakeChip = $('hud-stake-chip');
     const stakeVal = state.singlePlayer !== -1 ? 3 : state.multiplier;
     const stakeLabels = {
@@ -300,9 +301,15 @@
     renderSixCard($('score-card-yours'), $('hud-score-yours'), $('score-chip-yours'), myTeam, state.score[myTeam]);
     renderSixCard($('score-card-opp'), $('hud-score-opp'), $('score-chip-opp'), oppTeam, state.score[oppTeam]);
 
-    // Sync settings checkbox
+    // Sync settings controls
     if (state.settings) {
       $('opt-last-trick').checked = !!state.settings.lastTrickPoint;
+    }
+    if (document.activeElement !== $('opt-max-rounds')) {
+      $('opt-max-rounds').value = state.maxRounds;
+    }
+    if (typeof state.numberOfShuffles === 'number' && document.activeElement !== $('opt-shuffles')) {
+      $('opt-shuffles').value = state.numberOfShuffles;
     }
 
     $('hud-tricks').textContent = `${state.handsWon[myTeam]}-${state.handsWon[oppTeam]}`;
@@ -779,6 +786,8 @@
     $('btn-open-settings').onclick = () => {
       const isHostOrLocal = mode === 'LOCAL' || (network && network.isHost);
       $('opt-last-trick').disabled = !isHostOrLocal;
+      $('opt-max-rounds').disabled = !isHostOrLocal;
+      $('opt-shuffles').disabled = !isHostOrLocal;
       $('settings-overlay').classList.remove('hidden');
     };
 
@@ -795,6 +804,26 @@
       if (engine) {
         engine.settings.lastTrickPoint = e.target.checked;
         engine.emit(`Last-Trick +1 Point ${e.target.checked ? 'enabled' : 'disabled'}.`);
+      }
+    };
+
+    $('opt-max-rounds').onchange = (e) => {
+      if (engine) {
+        const parsed = parseInt(e.target.value, 10);
+        const val = Number.isNaN(parsed) ? 24 : Math.min(100, Math.max(1, parsed));
+        e.target.value = val;
+        engine.maxRounds = val;
+        engine.emit(`Max rounds set to ${val}.`);
+      }
+    };
+
+    $('opt-shuffles').onchange = (e) => {
+      if (engine) {
+        const parsed = parseInt(e.target.value, 10);
+        const val = Number.isNaN(parsed) ? 3 : Math.min(20, Math.max(0, parsed));
+        e.target.value = val;
+        engine.numberOfShuffles = val;
+        engine.emit(`Shuffles per round set to ${val}.`);
       }
     };
 

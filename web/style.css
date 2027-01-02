@@ -924,6 +924,27 @@ input[type="text"]:focus { border-color: var(--gold); }
 .setting-row strong { display: block; font-size: 14px; }
 .setting-row small { color: var(--muted); font-size: 12px; }
 .setting-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--gold); flex-shrink: 0; }
+.setting-row input[type="number"] {
+  width: 68px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(7, 24, 17, 0.9);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  flex-shrink: 0;
+}
+.setting-row input[type="number"]:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+.setting-row input[type="number"]:disabled,
+.setting-row input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 
 /* CONFETTI, TOASTS & MODAL */
 .confetti-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 30; }

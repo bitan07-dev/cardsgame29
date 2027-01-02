@@ -796,6 +796,7 @@
         phase: this.phase,
         currentRound: this.currentRound,
         maxRounds: this.maxRounds,
+        numberOfShuffles: this.numberOfShuffles,
         score: [...this.score],
         bid: this.phase === 'BIDDING' && this.bidState ? this.bidState.bid : this.bid,
         target: this.phase === 'BIDDING' && this.bidState ? this.bidState.bid : this.getEffectiveTarget(),

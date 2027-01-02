@@ -74,9 +74,9 @@
           <button id="btn-open-settings" class="icon-btn" type="button" aria-label="Menu and Settings">☰</button>
         </div>
         <div class="meta-pills">
-          <div class="meta-chip round-chip" title="Current round out of 24">
+          <div class="meta-chip round-chip" title="Current round">
             <span class="meta-k">ROUND</span>
-            <span class="meta-v"><strong id="hud-round">1</strong><span class="meta-sub">/24</span></span>
+            <span class="meta-v"><strong id="hud-round">1</strong><span class="meta-sub">/<span id="hud-max-rounds">24</span></span></span>
           </div>
           <div class="meta-chip stake-chip stake-1" id="hud-stake-chip" title="Match points at stake this round">
             <span class="meta-k">STAKE</span>
@@ -218,7 +218,7 @@
             <strong>2-Row Card Grid (Mobile)</strong>
             <small>Shows 8 cards in 2 big rows of 4 instead of an overlapping fan</small>
           </span>
-          <input type="checkbox" id="opt-grid-hand" checked />
+          <input type="checkbox" id="opt-grid-hand" />
         </label>
         <label class="setting-row">
           <span class="setting-text">
@@ -226,6 +226,20 @@
             <small>Awards +1 point to the winner of the 8th trick (Host / Local)</small>
           </span>
           <input type="checkbox" id="opt-last-trick" />
+        </label>
+        <label class="setting-row">
+          <span class="setting-text">
+            <strong>Max Rounds</strong>
+            <small>Match ends if neither team reaches ±6 after this many rounds (Host / Local)</small>
+          </span>
+          <input type="number" id="opt-max-rounds" min="1" max="100" step="1" value="24" />
+        </label>
+        <label class="setting-row">
+          <span class="setting-text">
+            <strong>Number of Shuffles</strong>
+            <small>Deck cuts performed before dealing each round (Host / Local)</small>
+          </span>
+          <input type="number" id="opt-shuffles" min="0" max="20" step="1" value="3" />
         </label>
       </div>
       <div class="modal-actions">
