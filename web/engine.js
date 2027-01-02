@@ -174,6 +174,7 @@
       this.trumpRevealEvent = null;
       this.seventhAnnounceEvent = null;
       this.doubleAnnounceEvent = null;
+      this.singleAnnounceEvent = null;
       this.modal = null;
 
       if (this.players.some((p) => isInvalidHand(p.hand))) {
@@ -441,12 +442,15 @@
           seventhCardObj: null,
           bidderIndex: seat,
         };
+        this.singleAnnounceEvent = {
+          id: Date.now(),
+          playerName: this.players[seat].name,
+          reverse: this.singleReverse,
+        };
         this.phase = 'PLAY_SINGLE';
         this.trickNumber = 0;
         this.startTrick(seat);
-        this.emit(
-          `${this.players[seat].name} declared ${this.singleReverse ? 'Reverse ' : ''}Single Hand (3 pts)!`
-        );
+        this.emit();
         return;
       }
       this.singleAskIdx++;
@@ -809,6 +813,7 @@
         trumpRevealEvent: this.trumpRevealEvent,
         seventhAnnounceEvent: this.seventhAnnounceEvent,
         doubleAnnounceEvent: this.doubleAnnounceEvent,
+        singleAnnounceEvent: this.singleAnnounceEvent,
         trump: this.trump
           ? {
               hidden: this.trump.hidden,

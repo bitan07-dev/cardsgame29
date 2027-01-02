@@ -11,6 +11,7 @@
   let lastRevealEventId = null;
   let lastSeventhAnnounceId = null;
   let lastDoubleAnnounceId = null;
+  let lastSingleAnnounceId = null;
   let splashTimer = null;
   let lastConfettiModal = null;
 
@@ -201,6 +202,14 @@
       lastDoubleAnnounceId = state.doubleAnnounceEvent.id;
       const ev = state.doubleAnnounceEvent;
       showSplash(`🔥 ${ev.playerName} called ${ev.label.toUpperCase()} (${ev.stake} PTS)!`, false, 2400);
+    }
+
+    // Trigger center-board splash when Single Hand / Reverse Single Hand is declared
+    if (state.singleAnnounceEvent && state.singleAnnounceEvent.id !== lastSingleAnnounceId) {
+      lastSingleAnnounceId = state.singleAnnounceEvent.id;
+      const ev = state.singleAnnounceEvent;
+      const label = ev.reverse ? 'REVERSE SINGLE HAND' : 'SINGLE HAND';
+      showSplash(`🃏 ${ev.playerName} declared ${label} (3 PTS)!`, false, 2600);
     }
 
     // Trigger dramatic reveal splash once per reveal event
