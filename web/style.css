@@ -342,7 +342,7 @@ input[type="text"]:focus {
   flex: 1;
   display: grid;
   grid-template-columns: 160px 1fr 160px;
-  grid-template-rows: 110px 1fr 224px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     ". north ."
     "west center east"
@@ -920,8 +920,8 @@ input[type="text"]:focus {
     font-size: 11px;
   }
   .table-arena {
-    grid-template-columns: 64px 1fr 64px;
-    grid-template-rows: 74px 1fr 196px;
+    grid-template-columns: 74px 1fr 74px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     padding: 6px 8px;
     gap: 4px;
   }
@@ -958,7 +958,7 @@ input[type="text"]:focus {
 
 @media (max-height: 520px) and (orientation: landscape) {
   .table-arena {
-    grid-template-rows: 58px 1fr 142px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
   .playing-card { width: 50px; height: 72px; }
   .playing-card .center-suit { font-size: 20px; }

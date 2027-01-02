@@ -9,6 +9,7 @@
   let mySeat = 0;
   let latestState = null;
   let lastRevealEventId = null;
+  let lastSeventhAnnounceId = null;
   let splashTimer = null;
   let lastConfettiModal = null;
 
@@ -186,6 +187,12 @@
     } else {
       widget.onclick = null;
       widget.title = 'Trump is hidden';
+    }
+
+    // Trigger center-board splash when 7th-card trump is publicly announced
+    if (state.seventhAnnounceEvent && state.seventhAnnounceEvent.id !== lastSeventhAnnounceId) {
+      lastSeventhAnnounceId = state.seventhAnnounceEvent.id;
+      showSplash(`🔒 ${state.seventhAnnounceEvent.bidderName} chose 7TH-CARD TRUMP!`, false, 2600);
     }
 
     // Trigger dramatic reveal splash once per reveal event

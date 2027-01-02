@@ -172,6 +172,7 @@
       this.singleReverse = false;
       this.trickResolveInfo = null;
       this.trumpRevealEvent = null;
+      this.seventhAnnounceEvent = null;
       this.modal = null;
 
       if (this.players.some((p) => isInvalidHand(p.hand))) {
@@ -325,6 +326,12 @@
         seventhCardObj: null,
         bidderIndex: seat,
       };
+      if (isSeventh) {
+        this.seventhAnnounceEvent = {
+          id: Date.now(),
+          bidderName: this.players[seat].name,
+        };
+      }
       this.startDoublePhase();
     }
 
@@ -794,6 +801,7 @@
         tableCards: this.tableCards,
         trickResolveInfo: this.trickResolveInfo,
         trumpRevealEvent: this.trumpRevealEvent,
+        seventhAnnounceEvent: this.seventhAnnounceEvent,
         trump: this.trump
           ? {
               hidden: this.trump.hidden,
