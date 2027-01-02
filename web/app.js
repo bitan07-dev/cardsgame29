@@ -260,9 +260,19 @@
     const myTeam = state.seat % 2;
     const oppTeam = 1 - myTeam;
 
-    // Top meta pills
+    // Top meta chips
     $('hud-round').textContent = Math.min(state.currentRound + 1, state.maxRounds);
-    $('hud-stake').textContent = state.singlePlayer !== -1 ? '3x' : `${state.multiplier}x`;
+    const stakeChip = $('hud-stake-chip');
+    const stakeVal = state.singlePlayer !== -1 ? 3 : state.multiplier;
+    const stakeLabels = {
+      1: '±1 pt',
+      2: '±2 pts · 2×',
+      3: '±3 pts · Single',
+      4: '±4 pts · 4×',
+      6: '±6 pts · FULL'
+    };
+    $('hud-stake').textContent = stakeLabels[stakeVal] || `±${stakeVal} pts`;
+    stakeChip.className = `meta-chip stake-chip stake-${stakeVal}`;
 
     const pairPill = $('hud-pair-pill');
     if (state.pairTeam !== -1) {

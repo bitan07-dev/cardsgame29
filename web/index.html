@@ -70,14 +70,26 @@
     <!-- TOP HEADER & UNIFIED SCOREBOARD BAR -->
     <header class="top-bar">
       <div class="top-bar-row">
-        <button id="btn-open-settings" class="icon-btn" type="button" aria-label="Menu and Settings">☰</button>
-        <div class="meta-pills">
-          <span class="mini-pill">Rd <strong id="hud-round">1</strong>/24</span>
-          <span class="mini-pill">Stake <strong id="hud-stake">1x</strong></span>
-          <span class="mini-pill pair-pill hidden" id="hud-pair-pill">👑 <strong id="hud-pair">—</strong></span>
+        <div class="top-bar-side top-bar-left">
+          <button id="btn-open-settings" class="icon-btn" type="button" aria-label="Menu and Settings">☰</button>
         </div>
-        <div id="local-seat-switcher" class="seat-switcher hidden"></div>
+        <div class="meta-pills">
+          <div class="meta-chip round-chip" title="Current round out of 24">
+            <span class="meta-k">ROUND</span>
+            <span class="meta-v"><strong id="hud-round">1</strong><span class="meta-sub">/24</span></span>
+          </div>
+          <div class="meta-chip stake-chip stake-1" id="hud-stake-chip" title="Match points at stake this round">
+            <span class="meta-k">STAKE</span>
+            <span class="meta-v" id="hud-stake">±1 pt</span>
+          </div>
+          <div class="meta-chip pair-chip hidden" id="hud-pair-pill" title="Active trump pair bonus">
+            <span class="meta-k">👑 PAIR</span>
+            <span class="meta-v" id="hud-pair">—</span>
+          </div>
+        </div>
+        <div class="top-bar-side top-bar-right"></div>
       </div>
+      <div id="local-seat-switcher" class="seat-switcher hidden"></div>
 
       <div class="scoreboard-strip">
         <div class="sb-side sb-yours">
