@@ -743,6 +743,20 @@
       overlay.classList.remove('hidden');
     };
 
+    $('btn-exit-game').onclick = () => {
+      if (engine) engine.clearTimers();
+      if (mode === 'ONLINE' && network) network.destroy();
+      engine = null;
+      latestState = null;
+      mode = null;
+      $('modal-overlay').classList.add('hidden');
+      $('game-screen').classList.add('hidden');
+      $('local-seat-switcher').classList.add('hidden');
+      $('lobby-waiting').classList.add('hidden');
+      $('lobby-setup').classList.remove('hidden');
+      $('lobby-screen').classList.remove('hidden');
+    };
+
     // Register PWA Service Worker (when served over HTTP/HTTPS)
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
