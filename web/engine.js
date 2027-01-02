@@ -85,7 +85,7 @@
 
   class Card29Engine {
     constructor(playerNames, onUpdate, onToast, options = {}) {
-      this.players = playerNames.map((name, i) => ({ index: i, name, hand: [] }));
+      this.players = playerNames.map((name, i) => ({ index: i, name, hand: [], disconnected: false }));
       this.onUpdate = onUpdate || (() => {});
       this.onToast = onToast || (() => {});
       const parsedRounds = parseInt(options.maxRounds, 10);
@@ -93,8 +93,25 @@
       const parsedShuffles = parseInt(options.numberOfShuffles, 10);
       this.numberOfShuffles = Number.isNaN(parsedShuffles) ? 3 : Math.min(20, Math.max(0, parsedShuffles));
       this.settings = { lastTrickPoint: !!options.lastTrickPoint };
+      this.roomCode = options.roomCode || null;
       this.resolveTimer = null;
       this.startGame();
+    }
+
+    setPlayerDisconnected(seat, disconnected) {
+      if (seat < 0 || seat >= 4 || !this.players[seat]) return;
+      this.players[seat].disconnected = !!disconnected;
+      const msg = disconnected
+        ? `${this.players[seat].name} left! Waiting for a replacement player...`
+        : `${this.players[seat].name} reconnected!`;
+      this.emit(msg);
+    }
+
+    replacePlayer(seat, newName) {
+      if (seat < 0 || seat >= 4 || !this.players[seat]) return;
+      this.players[seat].name = newName || `Player ${seat + 1}`;
+      this.players[seat].disconnected = false;
+      this.emit(`${this.players[seat].name} joined and took over Seat ${seat + 1}!`);
     }
 
     clearTimers() {
@@ -814,10 +831,12 @@
         activePlayer: this.activePlayer,
         singlePlayer: this.singlePlayer,
         singleReverse: this.singleReverse,
+        roomCode: this.roomCode,
         players: this.players.map((p, idx) => ({
           index: idx,
           name: p.name,
           cardCount: p.hand.length,
+          disconnected: !!p.disconnected,
           hand: idx === seat ? p.hand : null,
         })),
         tableCards: this.tableCards,

@@ -16,8 +16,119 @@
   let splashTimer = null;
   let lastConfettiModal = null;
   let useGridHand = false;
+  let hostLeftTimer = null;
+  let hostLeftRemaining = 0;
 
   const $ = (id) => document.getElementById(id);
+
+  async function copyRoomCodeText(code) {
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      const tmp = document.createElement('textarea');
+      tmp.value = code;
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand('copy');
+      tmp.remove();
+    }
+    showToast('Room code copied!');
+  }
+
+  function exitToLobby(noticeText) {
+    clearHostLeftCountdown(false);
+    if (engine) engine.clearTimers();
+    if (mode === 'ONLINE' && network) network.destroy();
+    engine = null;
+    latestState = null;
+    mode = null;
+    $('settings-overlay').classList.add('hidden');
+    $('modal-overlay').classList.add('hidden');
+    $('game-screen').classList.add('hidden');
+    $('local-seat-switcher').classList.add('hidden');
+    $('connection-banner').classList.add('hidden');
+    $('lobby-host-banner').classList.add('hidden');
+    $('lobby-waiting').classList.add('hidden');
+    $('lobby-setup').classList.remove('hidden');
+    $('lobby-screen').classList.remove('hidden');
+    if (noticeText) {
+      showLobbyError(noticeText);
+      showToast(noticeText);
+    }
+  }
+
+  function renderConnectionBanner(state) {
+    const banner = $('connection-banner');
+    if (!banner) return;
+    if (hostLeftRemaining > 0) {
+      banner.className = 'conn-banner urgent';
+      banner.textContent = `⚠ Host left — game will end automatically in ${hostLeftRemaining}s...`;
+      return;
+    }
+    if (state && Array.isArray(state.players)) {
+      const openSeats = state.players.filter((p) => p.disconnected);
+      if (openSeats.length > 0) {
+        const names = openSeats.map((p) => `Seat ${p.index + 1} (${p.name})`).join(', ');
+        const code = state.roomCode || (network && network.roomCode) || '';
+        banner.className = 'conn-banner';
+        banner.innerHTML = '';
+        const text = document.createElement('span');
+        text.textContent = code
+          ? `⏳ Waiting for replacement in ${names} — Share code ${code}`
+          : `⏳ Waiting for replacement in ${names}...`;
+        banner.appendChild(text);
+        if (code) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'copy-inline-btn';
+          btn.textContent = '📋 Copy Code';
+          btn.onclick = () => copyRoomCodeText(code);
+          banner.appendChild(btn);
+        }
+        return;
+      }
+    }
+    banner.className = 'conn-banner hidden';
+  }
+
+  function clearHostLeftCountdown(showReconnectedToast = false) {
+    const wasCounting = hostLeftTimer !== null || hostLeftRemaining > 0;
+    if (hostLeftTimer) {
+      clearInterval(hostLeftTimer);
+      hostLeftTimer = null;
+    }
+    hostLeftRemaining = 0;
+    const lobbyBanner = $('lobby-host-banner');
+    if (lobbyBanner) lobbyBanner.classList.add('hidden');
+    renderConnectionBanner(latestState);
+    if (wasCounting && showReconnectedToast) {
+      showToast('Host reconnected!');
+    }
+  }
+
+  function startHostLeftCountdown() {
+    if (hostLeftTimer) return;
+    hostLeftRemaining = 60;
+    const updateBanners = () => {
+      const msg = `⚠ Host left — game will end automatically in ${hostLeftRemaining}s...`;
+      const lobbyBanner = $('lobby-host-banner');
+      if (lobbyBanner) {
+        lobbyBanner.textContent = msg;
+        lobbyBanner.classList.remove('hidden');
+      }
+      renderConnectionBanner(latestState);
+    };
+    updateBanners();
+    showToast('Host left! Game ends in 60s unless host returns.');
+    hostLeftTimer = setInterval(() => {
+      hostLeftRemaining--;
+      if (hostLeftRemaining <= 0) {
+        exitToLobby('Host left — match ended after 1 minute.');
+      } else {
+        updateBanners();
+      }
+    }, 1000);
+  }
 
   function showToast(message) {
     const container = $('toast-container');
@@ -390,6 +501,7 @@
     $('hud-tricks').textContent = `${state.handsWon[myTeam]}-${state.handsWon[oppTeam]}`;
     $('btn-last-hand').classList.toggle('hidden', !state.canViewLastHand);
 
+    renderConnectionBanner(state);
     renderTrumpAndSplashes(state);
 
     // Map relative seats
@@ -406,19 +518,20 @@
 
     relMap.forEach(({ key, seat }) => {
       const p = state.players[seat];
-      $(`name-${key}`).textContent = p.name;
+      $(`name-${key}`).textContent = p.disconnected ? `${p.name} (Left)` : p.name;
       const isPartnerOut = state.singlePlayer !== -1 && seat === (state.singlePlayer + 2) % 4;
 
       if (key === 'south') {
         $(`meta-${key}`).textContent = isPartnerOut ? 'Sitting Out' : `Team ${seat % 2}`;
       } else {
-        $(`avatar-${key}`).textContent = (p.name || '?').trim().charAt(0).toUpperCase();
-        $(`meta-${key}`).textContent = isPartnerOut ? 'Out' : `${p.cardCount}`;
+        $(`avatar-${key}`).textContent = p.disconnected ? '?' : (p.name || '?').trim().charAt(0).toUpperCase();
+        $(`meta-${key}`).textContent = p.disconnected ? 'Open' : isPartnerOut ? 'Out' : `${p.cardCount}`;
       }
 
       const badge = $(`badge-${key}`);
       const isTrickWinner = resolve && resolve.winner === seat;
-      badge.classList.toggle('active-turn', !resolve && state.activePlayer === seat);
+      badge.classList.toggle('disconnected', !!p.disconnected);
+      badge.classList.toggle('active-turn', !resolve && !p.disconnected && state.activePlayer === seat);
       badge.classList.toggle('trick-winner-badge', !!isTrickWinner);
 
       // Per-seat bid bubble during BIDDING
@@ -777,10 +890,28 @@
       },
       onHostAction(seat, action) { handleEngineAction(seat, action); },
       onHostSync(seat) { if (engine) network.sendStateToSeat(seat, engine); },
+      onHostLeft() { startHostLeftCountdown(); },
+      onHostBack() { clearHostLeftCountdown(true); },
+      onSeatVacated(seat, leftName) {
+        if (engine) {
+          engine.setPlayerDisconnected(seat, true);
+        } else {
+          network.broadcastToast(`${leftName} left the room.`);
+        }
+      },
+      onSeatFilled(seat, newName) {
+        if (engine) {
+          engine.replacePlayer(seat, newName);
+        }
+      },
     });
+
+    // Preload MQTT SDK in background after initial paint so Create/Join is instant
+    setTimeout(() => network.preloadMqtt(), 150);
 
     $('btn-create-room').onclick = () => {
       clearLobbyError();
+      clearHostLeftCountdown(false);
       const name = $('player-name').value.trim() || 'Player 1';
       $('btn-create-room').disabled = true;
       $('btn-create-room').textContent = 'Creating...';
@@ -790,6 +921,7 @@
 
     $('btn-join-room').onclick = () => {
       clearLobbyError();
+      clearHostLeftCountdown(false);
       const name = $('player-name').value.trim() || 'Player';
       const code = $('room-code-input').value.trim();
       if (!code) return showLobbyError('Enter a room code to join.');
@@ -802,19 +934,9 @@
     $('btn-copy-code').onclick = async () => {
       const code = $('display-room-code').textContent.trim();
       const btn = $('btn-copy-code');
-      try {
-        await navigator.clipboard.writeText(code);
-      } catch {
-        const tmp = document.createElement('textarea');
-        tmp.value = code;
-        document.body.appendChild(tmp);
-        tmp.select();
-        document.execCommand('copy');
-        tmp.remove();
-      }
+      await copyRoomCodeText(code);
       btn.textContent = '✓ Copied';
       btn.classList.add('copied');
-      showToast('Room code copied!');
       setTimeout(() => {
         btn.textContent = '📋 Copy';
         btn.classList.remove('copied');
@@ -822,6 +944,7 @@
     };
 
     $('btn-leave-room').onclick = () => {
+      clearHostLeftCountdown(false);
       network.destroy();
       $('lobby-waiting').classList.add('hidden');
       $('lobby-setup').classList.remove('hidden');
@@ -853,7 +976,7 @@
           names,
           (eng) => network.broadcastStates(eng),
           (msg) => network.broadcastToast(msg),
-          network.lobbySettings
+          { ...network.lobbySettings, roomCode: network.roomCode }
         );
       });
     };
@@ -924,20 +1047,7 @@
       }
     };
 
-    $('btn-exit-game').onclick = () => {
-      if (engine) engine.clearTimers();
-      if (mode === 'ONLINE' && network) network.destroy();
-      engine = null;
-      latestState = null;
-      mode = null;
-      $('settings-overlay').classList.add('hidden');
-      $('modal-overlay').classList.add('hidden');
-      $('game-screen').classList.add('hidden');
-      $('local-seat-switcher').classList.add('hidden');
-      $('lobby-waiting').classList.add('hidden');
-      $('lobby-setup').classList.remove('hidden');
-      $('lobby-screen').classList.remove('hidden');
-    };
+    $('btn-exit-game').onclick = () => exitToLobby();
 
     $('btn-last-hand').onclick = () => {
       if (!latestState || !latestState.canViewLastHand) return;

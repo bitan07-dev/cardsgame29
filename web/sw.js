@@ -1,4 +1,4 @@
-const CACHE_NAME = 'card29-v11';
+const CACHE_NAME = 'card29-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -27,16 +27,25 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
+  const isSameOrigin = url.origin === self.location.origin;
+  const isMqttCdn = url.href === 'https://cdn.jsdelivr.net/npm/mqtt@5.18.1/dist/mqtt.min.js';
+  if (!isSameOrigin && !isMqttCdn) return;
 
-  // Network-first so deployed updates show up immediately, with cache fallback
+  // Stale-while-revalidate: serve from cache immediately for instant load, refresh in background
   event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        return res;
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(event.request).then((cached) => {
+        const networkFetch = fetch(event.request)
+          .then((res) => {
+            if (res && (res.ok || res.type === 'opaque')) {
+              cache.put(event.request, res.clone());
+            }
+            return res;
+          })
+          .catch(() => cached);
+
+        return cached || networkFetch;
       })
-      .catch(() => caches.match(event.request))
+    )
   );
 });

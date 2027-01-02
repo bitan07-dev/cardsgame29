@@ -31,8 +31,12 @@
       this.wakeLock = null;
 
       window.addEventListener('beforeunload', () => {
-        if (this.client && this.client.connected && !this.isHost && this.roomCode) {
-          this.publish(this.topicHost(), { type: 'LEAVE', clientId: this.clientId });
+        if (this.client && this.client.connected && this.roomCode) {
+          if (this.isHost) {
+            this.publish(this.topicAll(), { type: 'HOST_LEFT' });
+          } else {
+            this.publish(this.topicHost(), { type: 'LEAVE', clientId: this.clientId });
+          }
         }
       });
 
@@ -97,6 +101,15 @@
       document.head.appendChild(s);
     }
 
+    preloadMqtt() {
+      if (typeof mqtt !== 'undefined' || document.getElementById('mqtt-sdk-script')) return;
+      const s = document.createElement('script');
+      s.id = 'mqtt-sdk-script';
+      s.async = true;
+      s.src = 'https://cdn.jsdelivr.net/npm/mqtt@5.18.1/dist/mqtt.min.js';
+      document.head.appendChild(s);
+    }
+
     connectBroker(onConnected, attempt = 0) {
       if (typeof mqtt === 'undefined') {
         this.ensureMqttLoaded(() => this.connectBroker(onConnected, attempt));
@@ -105,11 +118,19 @@
       const url = BROKERS[attempt % BROKERS.length];
       let settled = false;
 
+      const will = this.roomCode
+        ? this.isHost
+          ? { topic: this.topicAll(), payload: JSON.stringify({ type: 'HOST_LEFT' }), qos: 0, retain: false }
+          : { topic: this.topicHost(), payload: JSON.stringify({ type: 'LEAVE', clientId: this.clientId }), qos: 0, retain: false }
+        : undefined;
+
       const client = mqtt.connect(url, {
         clientId: `card29_${this.clientId}_${Date.now().toString(36)}`,
         clean: true,
-        connectTimeout: 6000,
+        keepalive: 15,
+        connectTimeout: 4000,
         reconnectPeriod: 2000,
+        will,
       });
       this.client = client;
 
@@ -120,7 +141,7 @@
           if (attempt + 1 < BROKERS.length) this.connectBroker(onConnected, attempt + 1);
           else this.cb.onError('Could not connect to relay server. Please try again.');
         }
-      }, 6500);
+      }, 4200);
 
       client.on('connect', () => {
         if (!settled) {
@@ -133,7 +154,9 @@
             this.publish(this.topicHost(), { type: 'SYNC', clientId: this.clientId });
           });
         } else if (this.isHost && this.roomCode) {
-          client.subscribe(this.topicHost());
+          client.subscribe(this.topicHost(), () => {
+            this.publish(this.topicAll(), { type: 'HOST_BACK' });
+          });
         }
       });
 
@@ -215,7 +238,12 @@
               this.lobbySettings = msg.lobby.settings || this.lobbySettings;
               this.cb.onLobbyUpdate(msg.lobby, this.mySeat);
             }
+          } else if (msg.type === 'HOST_LEFT') {
+            if (this.joined && this.cb.onHostLeft) this.cb.onHostLeft();
+          } else if (msg.type === 'HOST_BACK') {
+            if (this.joined && this.cb.onHostBack) this.cb.onHostBack();
           } else if (msg.type === 'STATE') {
+            if (this.cb.onHostBack) this.cb.onHostBack();
             this.cb.onState(msg.state);
           } else if (msg.type === 'TOAST') {
             this.cb.onToast(msg.message);
@@ -245,10 +273,12 @@
           this.publish(this.topicClient(msg.clientId), { type: 'ERROR', message: 'Room is full (4/4 players).' });
           return;
         }
-        this.seats[openSeat] = { name: msg.name || `Player ${openSeat + 1}`, clientId: msg.clientId, prefPartnerClientId: null };
+        const newName = msg.name || `Player ${openSeat + 1}`;
+        this.seats[openSeat] = { name: newName, clientId: msg.clientId, prefPartnerClientId: null };
         this.publish(this.topicClient(msg.clientId), { type: 'JOIN_OK', seat: openSeat, lobby: this.getLobbyPayload() });
         this.broadcastLobby();
         this.cb.onLobbyUpdate(this.getLobbyPayload(), this.mySeat);
+        if (this.cb.onSeatFilled) this.cb.onSeatFilled(openSeat, newName);
       } else if (msg.type === 'SYNC') {
         const seat = this.findSeatByClientId(msg.clientId);
         if (seat !== -1 && this.cb.onHostSync) {
@@ -275,7 +305,11 @@
           }
           this.broadcastLobby();
           this.cb.onLobbyUpdate(this.getLobbyPayload(), this.mySeat);
-          this.cb.onToast(`${leftName} left the room.`);
+          if (this.cb.onSeatVacated) {
+            this.cb.onSeatVacated(seat, leftName);
+          } else {
+            this.cb.onToast(`${leftName} left the room.`);
+          }
         }
       } else if (msg.type === 'ACTION') {
         const seat = this.findSeatByClientId(msg.clientId);
@@ -376,12 +410,16 @@
     destroy() {
       this.clearTimers();
       this.releaseWakeLock();
-      if (this.client && this.client.connected && !this.isHost && this.roomCode) {
-        this.publish(this.topicHost(), { type: 'LEAVE', clientId: this.clientId });
+      if (this.client && this.client.connected && this.roomCode) {
+        if (this.isHost) {
+          this.publish(this.topicAll(), { type: 'HOST_LEFT' });
+        } else {
+          this.publish(this.topicHost(), { type: 'LEAVE', clientId: this.clientId });
+        }
       }
       this.joined = false;
       if (this.client) {
-        try { this.client.end(true); } catch {}
+        try { this.client.end(false); } catch {}
         this.client = null;
       }
     }

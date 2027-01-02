@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>29 Card Game — Online 4-Player</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="dns-prefetch" href="https://broker.emqx.io" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.svg" />
@@ -53,6 +55,8 @@
           </div>
           <small>Share this code with 3 friends (Team 0: Seats 1 &amp; 3 · Team 1: Seats 2 &amp; 4)</small>
         </div>
+
+        <div id="lobby-host-banner" class="conn-banner urgent hidden"></div>
 
         <ul id="seat-list" class="seat-list"></ul>
 
@@ -127,6 +131,8 @@
         </div>
       </div>
     </header>
+
+    <div id="connection-banner" class="conn-banner hidden"></div>
 
     <!-- TABLE ARENA -->
     <main class="table-arena">
