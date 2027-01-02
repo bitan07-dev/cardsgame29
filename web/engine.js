@@ -95,6 +95,10 @@
       this.settings = { lastTrickPoint: !!options.lastTrickPoint };
       this.roomCode = options.roomCode || null;
       this.resolveTimer = null;
+      this.doubleTimer = null;
+      this.doubleDeadline = null;
+      this.doublePendingSeats = [];
+      this.singlePendingSeats = [];
       this.startGame();
     }
 
@@ -115,11 +119,68 @@
       this.emit(`${this.players[seat].name} ${verb} Seat ${seat + 1}!`);
     }
 
+    clearDoubleTimer() {
+      if (this.doubleTimer) {
+        clearTimeout(this.doubleTimer);
+        this.doubleTimer = null;
+      }
+      this.doubleDeadline = null;
+    }
+
     clearTimers() {
       if (this.resolveTimer) {
         clearTimeout(this.resolveTimer);
         this.resolveTimer = null;
       }
+      this.clearDoubleTimer();
+    }
+
+    serialize() {
+      const skip = new Set(['onUpdate', 'onToast', 'resolveTimer', 'doubleTimer']);
+      const data = {};
+      for (const key of Object.keys(this)) {
+        if (!skip.has(key)) data[key] = this[key];
+      }
+      data.doubleRemainingMs =
+        this.phase === 'ASK_DOUBLE' && this.doubleDeadline
+          ? Math.max(0, this.doubleDeadline - Date.now())
+          : 0;
+      return JSON.parse(JSON.stringify(data));
+    }
+
+    static fromSnapshot(snap, onUpdate, onToast) {
+      const eng = Object.create(Card29Engine.prototype);
+      Object.assign(eng, JSON.parse(JSON.stringify(snap)));
+      eng.onUpdate = onUpdate || (() => {});
+      eng.onToast = onToast || (() => {});
+      eng.resolveTimer = null;
+      eng.doubleTimer = null;
+
+      if (eng.phase === 'ASK_DOUBLE') {
+        const remaining = Math.max(1000, eng.doubleRemainingMs || 10000);
+        const stageIdx = eng.doubleStage;
+        eng.doubleDeadline = Date.now() + remaining;
+        eng.doubleTimer = setTimeout(() => {
+          if (eng.phase === 'ASK_DOUBLE' && eng.doubleStage === stageIdx) {
+            eng.clearDoubleTimer();
+            eng.doublePendingSeats = [];
+            eng.dealRemainingAndCheckSingle();
+          }
+        }, remaining);
+      } else if (eng.phase === 'TRICK_RESOLVE') {
+        // Recover cleanly if host migrated mid-trick sweep
+        eng.resolveTimer = setTimeout(() => {
+          eng.resolveTimer = null;
+          if (eng.trickNumber >= 8) {
+            eng.finishRound();
+          } else {
+            eng.phase = eng.singlePlayer !== -1 ? 'PLAY_SINGLE' : 'PLAY';
+            eng.startTrick(eng.trickWinner);
+            eng.emit();
+          }
+        }, 400);
+      }
+      return eng;
     }
 
     startGame() {
@@ -367,22 +428,38 @@
         { stake: 4, seats: [this.biddersTeam, this.biddersTeam + 2] },
         { stake: 6, seats: [def, def + 2] },
       ];
-      this.doubleStage = 0;
-      this.doubleSeatPos = 0;
-      this.phase = 'ASK_DOUBLE';
-      this.activePlayer = this.doubleQueue[0].seats[0];
-      this.nextStake = 2;
       const msg = this.trump.seventhCard
-        ? `🔒 ${this.players[this.bidder].name} chose 7th-Card Trump! Checking for Double / Redouble / Full Set...`
-        : 'Trump set! Checking for Double / Redouble / Full Set before dealing last 4 cards...';
-      this.emit(msg);
+        ? `🔒 ${this.players[this.bidder].name} chose 7th-Card Trump! 10s to call Double...`
+        : 'Trump set! 10s to call Double / Redouble / Full Set...';
+      this.beginDoubleStage(0, msg);
+    }
+
+    beginDoubleStage(stageIdx, toastMsg) {
+      this.clearDoubleTimer();
+      this.doubleStage = stageIdx;
+      const stage = this.doubleQueue[stageIdx];
+      this.phase = 'ASK_DOUBLE';
+      this.nextStake = stage.stake;
+      this.doublePendingSeats = [...stage.seats];
+      this.activePlayer = this.doublePendingSeats[0];
+      const DURATION_MS = 10000;
+      this.doubleDeadline = Date.now() + DURATION_MS;
+      this.doubleTimer = setTimeout(() => {
+        if (this.phase === 'ASK_DOUBLE' && this.doubleStage === stageIdx) {
+          this.clearDoubleTimer();
+          this.doublePendingSeats = [];
+          this.dealRemainingAndCheckSingle();
+        }
+      }, DURATION_MS);
+      this.emit(toastMsg);
     }
 
     submitDouble(seat, accepted) {
-      if (this.phase !== 'ASK_DOUBLE' || seat !== this.activePlayer) return;
+      if (this.phase !== 'ASK_DOUBLE' || !this.doublePendingSeats.includes(seat)) return;
       const stage = this.doubleQueue[this.doubleStage];
       const labels = { 2: 'Double', 4: 'Redouble', 6: 'Full Set' };
       if (accepted) {
+        this.clearDoubleTimer();
         this.multiplier = stage.stake;
         this.doubleAnnounceEvent = {
           id: Date.now() + stage.stake,
@@ -390,27 +467,28 @@
           label: labels[stage.stake],
           stake: stage.stake,
         };
-        this.doubleStage++;
-        this.doubleSeatPos = 0;
-        if (this.doubleStage >= this.doubleQueue.length) {
+        const nextStage = this.doubleStage + 1;
+        if (nextStage >= this.doubleQueue.length) {
+          this.doublePendingSeats = [];
           this.dealRemainingAndCheckSingle();
           return;
         }
-        this.nextStake = this.doubleQueue[this.doubleStage].stake;
-        this.activePlayer = this.doubleQueue[this.doubleStage].seats[0];
-        this.emit();
+        this.beginDoubleStage(nextStage);
       } else {
-        this.doubleSeatPos++;
-        if (this.doubleSeatPos < stage.seats.length) {
-          this.activePlayer = stage.seats[this.doubleSeatPos];
-          this.emit();
-        } else {
+        this.doublePendingSeats = this.doublePendingSeats.filter((s) => s !== seat);
+        if (this.doublePendingSeats.length === 0) {
+          this.clearDoubleTimer();
           this.dealRemainingAndCheckSingle();
+        } else {
+          this.activePlayer = this.doublePendingSeats[0];
+          this.emit();
         }
       }
     }
 
     dealRemainingAndCheckSingle() {
+      this.clearDoubleTimer();
+      this.doublePendingSeats = [];
       const isSeventh = this.trump.seventhCard;
       // Deal 2nd 4 cards unsorted first so index 6 is the exact 7th card dealt
       this.deal4(false);
@@ -442,16 +520,16 @@
         }
       }
 
-      this.singleAskOrder = [0, 1, 2, 3].map((i) => (this.currentRound + i) % 4);
-      this.singleAskIdx = 0;
+      this.singlePendingSeats = [0, 1, 2, 3].map((i) => (this.currentRound + i) % 4);
       this.phase = 'ASK_SINGLE';
-      this.activePlayer = this.singleAskOrder[0];
-      this.emit('Last 4 cards dealt. Checking for Single Hand...');
+      this.activePlayer = this.singlePendingSeats[0];
+      this.emit('Last 4 cards dealt! Single Hand is open to all players.');
     }
 
     submitSingleHand(seat, mode) {
-      if (this.phase !== 'ASK_SINGLE' || seat !== this.activePlayer) return;
+      if (this.phase !== 'ASK_SINGLE' || !this.singlePendingSeats.includes(seat)) return;
       if (mode === 1 || mode === 2) {
+        this.singlePendingSeats = [];
         this.singlePlayer = seat;
         this.singleReverse = mode === 2;
         this.trump = {
@@ -475,12 +553,12 @@
         this.emit();
         return;
       }
-      this.singleAskIdx++;
-      if (this.singleAskIdx < 4) {
-        this.activePlayer = this.singleAskOrder[this.singleAskIdx];
-        this.emit();
-      } else {
+      this.singlePendingSeats = this.singlePendingSeats.filter((s) => s !== seat);
+      if (this.singlePendingSeats.length === 0) {
         this.beginNormalPlay();
+      } else {
+        this.activePlayer = this.singlePendingSeats[0];
+        this.emit();
       }
     }
 
@@ -826,6 +904,9 @@
         minBid: this.minBid || 16,
         multiplier: this.multiplier,
         nextStake: this.nextStake || 2,
+        doubleEligibleSeats: this.phase === 'ASK_DOUBLE' ? [...(this.doublePendingSeats || [])] : [],
+        doubleRemainingMs: this.phase === 'ASK_DOUBLE' && this.doubleDeadline ? Math.max(0, this.doubleDeadline - Date.now()) : 0,
+        singleEligibleSeats: this.phase === 'ASK_SINGLE' ? [...(this.singlePendingSeats || [])] : [],
         handsWon: [...this.handsWon],
         roundPoints: [...this.roundPoints],
         pairTeam: this.pairTeam,

@@ -18,6 +18,8 @@
   let useGridHand = false;
   let hostLeftTimer = null;
   let hostLeftRemaining = 0;
+  let doubleCountdownTimer = null;
+  let doubleLocalDeadline = 0;
 
   const $ = (id) => document.getElementById(id);
   const LAST_ROOM_KEY = 'card29_last_room';
@@ -250,9 +252,10 @@
       const actionsCol = document.createElement('div');
       actionsCol.className = 'seat-actions-col';
 
+      const partnerSeat = ((typeof lobby?.hostSeat === 'number' ? lobby.hostSeat : 0) + 2) % 4;
       if (s && !isMe) {
         if (isHost) {
-          if (i === 2) {
+          if (i === partnerSeat) {
             const pill = document.createElement('span');
             pill.className = 'partner-pill';
             pill.textContent = '★ Partner';
@@ -565,8 +568,14 @@
 
       const badge = $(`badge-${key}`);
       const isTrickWinner = resolve && resolve.winner === seat;
+      const isSeatActive =
+        state.phase === 'ASK_DOUBLE'
+          ? (state.doubleEligibleSeats || []).includes(seat)
+          : state.phase === 'ASK_SINGLE'
+            ? (state.singleEligibleSeats || []).includes(seat)
+            : state.activePlayer === seat;
       badge.classList.toggle('disconnected', !!p.disconnected);
-      badge.classList.toggle('active-turn', !resolve && !p.disconnected && state.activePlayer === seat);
+      badge.classList.toggle('active-turn', !resolve && !p.disconnected && isSeatActive);
       badge.classList.toggle('trick-winner-badge', !!isTrickWinner);
 
       // Per-seat bid bubble during BIDDING
@@ -622,13 +631,49 @@
       notice.classList.add('hidden');
     }
 
+    if (doubleCountdownTimer) {
+      clearInterval(doubleCountdownTimer);
+      doubleCountdownTimer = null;
+    }
     const activeName = state.activePlayer >= 0 ? state.players[state.activePlayer].name : '';
-    const isMyTurn = state.activePlayer === state.seat;
+    const doubleEligible = state.doubleEligibleSeats || [];
+    const singleEligible = state.singleEligibleSeats || [];
+    const canActDouble = state.phase === 'ASK_DOUBLE' && doubleEligible.includes(state.seat);
+    const canActSingle = state.phase === 'ASK_SINGLE' && singleEligible.includes(state.seat);
+    const isMyTurn =
+      state.phase === 'ASK_DOUBLE'
+        ? canActDouble
+        : state.phase === 'ASK_SINGLE'
+          ? canActSingle
+          : state.activePlayer === state.seat;
+    const doubleLabels = { 2: 'Double', 4: 'Redouble', 6: 'Full Set' };
+    const doubleNames = doubleEligible.map((s) => state.players[s].name).join(' & ');
+    const singleNames = singleEligible.map((s) => state.players[s].name).join(', ');
+
+    const getDoubleSecs = () => Math.max(0, Math.ceil((doubleLocalDeadline - Date.now()) / 1000));
+    if (state.phase === 'ASK_DOUBLE' && state.doubleRemainingMs > 0) {
+      doubleLocalDeadline = Date.now() + state.doubleRemainingMs;
+    } else {
+      doubleLocalDeadline = 0;
+    }
+
+    const updateDoubleText = () => {
+      const secs = getDoubleSecs();
+      const lbl = doubleLabels[state.nextStake] || `${state.nextStake}x`;
+      $('status-banner').textContent = canActDouble
+        ? `${lbl} (${state.nextStake} pts)? Decide in ${secs}s`
+        : `Waiting on ${doubleNames || activeName} for ${lbl} (${secs}s)...`;
+      const barTimer = $('double-timer-badge');
+      if (barTimer) barTimer.textContent = `${secs}s`;
+    };
+
     const phaseText = {
       BIDDING: isMyTurn ? `Your turn to bid (min ${state.minBid})` : `${activeName} is bidding...`,
       SET_TRUMP: isMyTurn ? 'Choose your Trump suit' : `${activeName} is setting Trump...`,
-      ASK_SINGLE: isMyTurn ? 'Declare Single Hand?' : `Checking Single Hand with ${activeName}...`,
-      ASK_DOUBLE: isMyTurn ? `Raise stake to ${state.nextStake} points?` : `${activeName} deciding on ${state.nextStake}x...`,
+      ASK_SINGLE: canActSingle
+        ? 'Single Hand open to all — first to click plays!'
+        : `Waiting on ${singleNames || activeName} for Single Hand...`,
+      ASK_DOUBLE: '',
       PLAY: isMyTurn
         ? state.canOpenTrump
           ? 'Play a card or tap the glowing Trump card to reveal!'
@@ -639,7 +684,19 @@
       ROUND_END: 'Round Finished',
       MATCH_OVER: 'Match Over',
     };
-    $('status-banner').textContent = phaseText[state.phase] || '';
+    if (state.phase === 'ASK_DOUBLE') {
+      updateDoubleText();
+      doubleCountdownTimer = setInterval(() => {
+        if (!latestState || latestState.phase !== 'ASK_DOUBLE') {
+          clearInterval(doubleCountdownTimer);
+          doubleCountdownTimer = null;
+          return;
+        }
+        updateDoubleText();
+      }, 250);
+    } else {
+      $('status-banner').textContent = phaseText[state.phase] || '';
+    }
 
     // South hand (2x4 grid vs 1-row fan)
     const myHand = state.players[state.seat].hand || [];
@@ -784,9 +841,9 @@
 
     if (state.phase === 'ASK_SINGLE') {
       bar.classList.remove('hidden');
-      bar.innerHTML = `<span class="action-label">Single Hand (3 pts):</span>`;
+      bar.innerHTML = `<span class="action-label">Single Hand (3 pts — first to click plays):</span>`;
       [
-        { mode: 0, text: 'No', cls: 'secondary' },
+        { mode: 0, text: 'Pass', cls: 'secondary' },
         { mode: 1, text: 'Single Hand', cls: 'primary' },
         { mode: 2, text: 'Reverse Single', cls: 'danger' },
       ].forEach((o) => {
@@ -802,7 +859,8 @@
     if (state.phase === 'ASK_DOUBLE') {
       bar.classList.remove('hidden');
       const labels = { 2: 'Double', 4: 'Redouble', 6: 'Full Set' };
-      bar.innerHTML = `<span class="action-label">Bid ${state.bid} — ${labels[state.nextStake]} (${state.nextStake} pts)?</span>`;
+      const secs = Math.max(0, Math.ceil((doubleLocalDeadline - Date.now()) / 1000));
+      bar.innerHTML = `<span class="action-label">Bid ${state.bid} — ${labels[state.nextStake]} (${state.nextStake} pts)? <strong id="double-timer-badge">${secs}s</strong></span>`;
       const yes = document.createElement('button');
       yes.className = 'btn primary small';
       yes.textContent = `Yes, ${labels[state.nextStake]}`;
@@ -905,12 +963,8 @@
         $('btn-join-room').textContent = 'Join';
         $('btn-rejoin-room').disabled = false;
         mySeat = seat;
-        if (isHost) {
-          clearLastRoom();
-        } else {
-          const name = $('player-name').value.trim() || (lobby && lobby.seats[seat] && lobby.seats[seat].name) || 'Player';
-          saveLastRoom(code, name);
-        }
+        const savedName = $('player-name').value.trim() || (lobby && lobby.seats[seat] && lobby.seats[seat].name) || 'Player';
+        saveLastRoom(code, savedName);
         $('lobby-setup').classList.add('hidden');
         $('lobby-waiting').classList.remove('hidden');
         $('display-room-code').textContent = code;
@@ -934,8 +988,26 @@
       },
       onHostAction(seat, action) { handleEngineAction(seat, action); },
       onHostSync(seat) { if (engine) network.sendStateToSeat(seat, engine); },
-      onHostLeft() { startHostLeftCountdown(); },
-      onHostBack() { clearHostLeftCountdown(true); },
+      onBecomeHost(msg) {
+        clearHostLeftCountdown(false);
+        mySeat = msg.newHostSeat;
+        const newHostName = (network.seats[msg.newHostSeat] && network.seats[msg.newHostSeat].name) || 'New Host';
+        const oldHostName = msg.oldHostName || 'Previous host';
+        if (msg.snapshot) {
+          engine = Card29Engine.fromSnapshot(
+            msg.snapshot,
+            (eng) => network.broadcastStates(eng),
+            (m) => network.broadcastToast(m)
+          );
+          if (typeof msg.oldHostSeat === 'number' && msg.oldHostSeat >= 0 && engine.players[msg.oldHostSeat]) {
+            engine.players[msg.oldHostSeat].disconnected = true;
+          }
+          engine.emit(`${oldHostName} left! ${newHostName} is now the Host.`);
+        } else {
+          renderWaitingSeats(network.getLobbyPayload(), true);
+          network.broadcastToast(`${oldHostName} left! ${newHostName} is now the Host.`);
+        }
+      },
       onSeatVacated(seat, leftName) {
         if (engine) {
           engine.setPlayerDisconnected(seat, true);
