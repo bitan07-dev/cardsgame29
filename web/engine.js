@@ -341,7 +341,10 @@
       this.phase = 'ASK_DOUBLE';
       this.activePlayer = this.doubleQueue[0].seats[0];
       this.nextStake = 2;
-      this.emit('Trump set! Checking for Double / Redouble / Full Set before dealing last 4 cards...');
+      const msg = this.trump.seventhCard
+        ? `🔒 ${this.players[this.bidder].name} chose 7th-Card Trump! Checking for Double / Redouble / Full Set...`
+        : 'Trump set! Checking for Double / Redouble / Full Set before dealing last 4 cards...';
+      this.emit(msg);
     }
 
     submitDouble(seat, accepted) {

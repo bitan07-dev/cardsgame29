@@ -24,6 +24,8 @@ public interface GameUI {
 
     void sendTrumpNeverOpenedMsg();
 
+    void sendSeventhCardPublicMsg(Player bidder);
+
     void sendSeventhCardMsg(Player bidder, Card seventhCard);
 
     void sendWinMsg(Player winner);

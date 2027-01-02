@@ -45,6 +45,9 @@ public class GameHandling {
         }
         int biddersTeam = bid[1]%2;
         Trump trump = players[bid[1]].setTrump(ui);
+        if (trump.isSeventhCard()) {
+            ui.sendSeventhCardPublicMsg(players[bid[1]]);
+        }
         int multiplier = 1;
         int defendingTeam = 1 - biddersTeam;
         if (players[defendingTeam].askDouble(ui, 2, bid[0])

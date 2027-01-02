@@ -171,6 +171,10 @@ public class TerminalHandler implements GameUI {
         System.out.println("Round cancelled: trump was never opened during the round");
     }
 
+    public void sendSeventhCardPublicMsg(Player bidder) {
+        System.out.println(bidder.getName() + " chose 7th-Card Trump!");
+    }
+
     public void sendSeventhCardMsg(Player bidder, Card seventhCard) {
         System.out.println("[" + bidder.getName() + " only] Your 7th card trump is: " + seventhCard
                 + " - locked until trump is revealed");
