@@ -261,6 +261,25 @@
       badge.classList.toggle('active-turn', !resolve && state.activePlayer === seat);
       badge.classList.toggle('trick-winner-badge', !!isTrickWinner);
 
+      let bubble = badge.querySelector('.bid-bubble');
+      const seatBid = state.phase === 'BIDDING' && state.playerBids ? state.playerBids[seat] : null;
+      if (seatBid !== null && seatBid !== undefined) {
+        if (!bubble) {
+          bubble = document.createElement('span');
+          bubble.className = 'bid-bubble';
+          badge.appendChild(bubble);
+        }
+        if (seatBid === 'PASS') {
+          bubble.textContent = 'Passed';
+          bubble.className = 'bid-bubble bid-pass';
+        } else {
+          bubble.textContent = `Bid ${seatBid}`;
+          bubble.className = `bid-bubble ${seat === state.bidHolder ? 'bid-active' : 'bid-prev'}`;
+        }
+      } else if (bubble) {
+        bubble.remove();
+      }
+
       if (resolve && resolve.sweeping && isTrickWinner) {
         trickBoard.classList.add(`sweep-${key}`);
       }

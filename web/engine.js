@@ -162,6 +162,7 @@
       this.trump = null;
       this.bid = 0;
       this.bidder = -1;
+      this.playerBids = [null, null, null, null];
       this.multiplier = 1;
       this.handsWon = [0, 0];
       this.roundPoints = [0, 0];
@@ -236,7 +237,7 @@
       const v = Number(value);
       if (v !== 0 && (v < this.minBid || v > 28)) return;
       const b = this.bidState;
-      const name = this.players[seat].name;
+      this.playerBids[seat] = v === 0 ? 'PASS' : v;
 
       if (b.stage === 'LAST_PLAYER') {
         if (v === 0) {
@@ -254,7 +255,7 @@
           b.holder = b.challenger;
           b.challenger = -1;
           this.advanceBiddingPrompt();
-          this.emit(`${name} passed.`);
+          this.emit();
         } else {
           b.bid = v;
           if (b.bid === 28) {
@@ -262,7 +263,7 @@
             return;
           }
           this.advanceBiddingPrompt();
-          this.emit(`${name} bid ${v}.`);
+          this.emit();
         }
         return;
       }
@@ -273,13 +274,13 @@
           b.left--;
           b.challenger = -1;
           this.advanceBiddingPrompt();
-          this.emit(`${name} passed.`);
+          this.emit();
         } else {
           b.bid = v;
           b.stage = 'HOLDER';
           this.activePlayer = b.holder;
           this.minBid = b.bid;
-          this.emit(`${name} bid ${v}.`);
+          this.emit();
         }
         return;
       }
@@ -298,7 +299,7 @@
           return;
         }
         this.advanceBiddingPrompt();
-        this.emit(v === 0 ? `${name} passed.` : `${name} held at ${v}.`);
+        this.emit();
       }
     }
 
@@ -770,6 +771,8 @@
         bid: this.bid,
         target: this.getEffectiveTarget(),
         bidder: this.bidder,
+        bidHolder: this.bidState ? this.bidState.holder : -1,
+        playerBids: [...(this.playerBids || [null, null, null, null])],
         minBid: this.minBid || 16,
         multiplier: this.multiplier,
         nextStake: this.nextStake || 2,
