@@ -261,7 +261,12 @@
       const p = state.players[seat];
       $(`name-${key}`).textContent = p.name;
       const isPartnerOut = state.singlePlayer !== -1 && seat === (state.singlePlayer + 2) % 4;
-      $(`meta-${key}`).textContent = isPartnerOut ? 'Sitting Out' : `Team ${seat % 2} · ${p.cardCount} cards`;
+      const isSideSeat = key === 'west' || key === 'east';
+      $(`meta-${key}`).textContent = isPartnerOut
+        ? 'Out'
+        : isSideSeat
+        ? `T${seat % 2} · ${p.cardCount}`
+        : `Team ${seat % 2} · ${p.cardCount} cards`;
 
       const badge = $(`badge-${key}`);
       const isTrickWinner = resolve && resolve.winner === seat;
