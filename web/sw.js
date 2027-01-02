@@ -1,4 +1,4 @@
-const CACHE_NAME = 'card29-v12';
+const CACHE_NAME = 'card29-v13';
 const ASSETS = [
   './',
   './index.html',
