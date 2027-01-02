@@ -261,13 +261,14 @@
       badge.classList.toggle('active-turn', !resolve && state.activePlayer === seat);
       badge.classList.toggle('trick-winner-badge', !!isTrickWinner);
 
-      let bubble = badge.querySelector('.bid-bubble');
+      const seatSection = badge.parentElement;
+      let bubble = seatSection.querySelector('.bid-bubble');
       const seatBid = state.phase === 'BIDDING' && state.playerBids ? state.playerBids[seat] : null;
       if (seatBid !== null && seatBid !== undefined) {
         if (!bubble) {
           bubble = document.createElement('span');
           bubble.className = 'bid-bubble';
-          badge.appendChild(bubble);
+          badge.insertAdjacentElement('afterend', bubble);
         }
         if (seatBid === 'PASS') {
           bubble.textContent = 'Passed';
