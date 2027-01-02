@@ -90,6 +90,7 @@
       this.onToast = onToast || (() => {});
       this.maxRounds = 24;
       this.numberOfShuffles = 3;
+      this.settings = { lastTrickPoint: false };
       this.resolveTimer = null;
       this.startGame();
     }
@@ -175,6 +176,7 @@
       this.seventhAnnounceEvent = null;
       this.doubleAnnounceEvent = null;
       this.singleAnnounceEvent = null;
+      this.pairAnnounceEvent = null;
       this.modal = null;
 
       if (this.players.some((p) => isInvalidHand(p.hand))) {
@@ -610,9 +612,13 @@
           this.pairHolder = -1;
         } else {
           this.pairTeam = seat % 2;
-          const newTarget = this.getEffectiveTarget();
-          const note = this.handsWon[this.pairTeam] > 0 ? ` Target is now ${newTarget}!` : ' (applies once their team wins a trick)';
-          this.onToast(`👑 ${this.players[seat].name} revealed the Pair (K+Q) of trump (${this.trump.suite})!${note}`);
+          this.pairAnnounceEvent = {
+            id: Date.now(),
+            playerName: this.players[seat].name,
+            suite: this.trump.suite,
+            target: this.getEffectiveTarget(),
+            activeNow: this.handsWon[this.pairTeam] > 0,
+          };
         }
       }
 
@@ -689,6 +695,9 @@
       this.handsWon[winner % 2]++;
       for (const c of trickCards) this.roundPoints[winner % 2] += c.point;
       this.trickNumber++;
+      if (this.trickNumber === 8 && this.settings && this.settings.lastTrickPoint) {
+        this.roundPoints[winner % 2] += 1;
+      }
 
       if (this.trickNumber < 8) {
         this.phase = 'PLAY';
@@ -814,6 +823,8 @@
         seventhAnnounceEvent: this.seventhAnnounceEvent,
         doubleAnnounceEvent: this.doubleAnnounceEvent,
         singleAnnounceEvent: this.singleAnnounceEvent,
+        pairAnnounceEvent: this.pairAnnounceEvent,
+        settings: { ...this.settings },
         trump: this.trump
           ? {
               hidden: this.trump.hidden,

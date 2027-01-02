@@ -67,81 +67,75 @@
 
   <!-- MAIN GAME TABLE -->
   <div id="game-screen" class="game-screen hidden">
-    <!-- TOP HUD -->
-    <header class="hud">
-      <div class="hud-group">
-        <div class="pill">Round <strong id="hud-round">1</strong>/24</div>
-        <div class="pill score-pill">
-          <div class="team-score-chip team0" id="score-chip-0" title="Team 0: Diamonds (+) / Spades (-)">
-            <span class="team-lbl">T0</span>
-            <div class="six-card" id="score-card-0"></div>
-            <strong class="score-num" id="hud-score-0">0</strong>
-          </div>
-          <span class="sep">|</span>
-          <div class="team-score-chip team1" id="score-chip-1" title="Team 1: Hearts (+) / Clubs (-)">
-            <span class="team-lbl">T1</span>
-            <div class="six-card" id="score-card-1"></div>
-            <strong class="score-num" id="hud-score-1">0</strong>
-          </div>
+    <!-- TOP HEADER & UNIFIED SCOREBOARD BAR -->
+    <header class="top-bar">
+      <div class="top-bar-row">
+        <button id="btn-open-settings" class="icon-btn" type="button" aria-label="Menu and Settings">☰</button>
+        <div class="meta-pills">
+          <span class="mini-pill">Rd <strong id="hud-round">1</strong>/24</span>
+          <span class="mini-pill">Stake <strong id="hud-stake">1x</strong></span>
+          <span class="mini-pill pair-pill hidden" id="hud-pair-pill">👑 <strong id="hud-pair">—</strong></span>
         </div>
-      </div>
-
-      <div class="hud-group">
-        <div class="pill">Bid: <strong id="hud-bid">—</strong></div>
-        <div class="pill">Stake: <strong id="hud-stake">1x</strong></div>
-        <div class="pill">Pts: <strong id="hud-points">0 - 0</strong></div>
-        <div class="pill">Tricks: <strong id="hud-tricks">0 - 0</strong></div>
-        <div class="pill pair-pill hidden" id="hud-pair-pill">👑 Pair: <strong id="hud-pair">—</strong></div>
-      </div>
-
-      <div class="hud-group">
-        <button id="btn-last-hand" class="btn small secondary hidden">Last Hand</button>
         <div id="local-seat-switcher" class="seat-switcher hidden"></div>
-        <button id="btn-exit-game" class="btn small ghost" type="button">Exit</button>
+      </div>
+
+      <div class="scoreboard-strip">
+        <div class="sb-side sb-yours">
+          <span class="sb-label">YOUR TEAM</span>
+          <span class="sb-pts your-pts" id="hud-pts-yours">0</span>
+        </div>
+        <div class="sb-center">
+          <span class="sb-bidder" id="hud-bidder">Bidding...</span>
+          <strong class="sb-target" id="hud-bid">—</strong>
+        </div>
+        <div class="sb-side sb-opp">
+          <span class="sb-pts opp-pts" id="hud-pts-opp">0</span>
+          <span class="sb-label">OPPONENT</span>
+        </div>
       </div>
     </header>
 
     <!-- TABLE ARENA -->
     <main class="table-arena">
+      <!-- TOP-LEFT: YOUR TEAM 6-CARD SCORE -->
+      <div class="corner-score corner-left" id="score-chip-yours">
+        <div class="six-card" id="score-card-yours"></div>
+        <span class="corner-lbl">You <strong id="hud-score-yours">0</strong></span>
+      </div>
+
       <!-- NORTH (Partner) -->
       <section class="seat seat-north">
-        <div class="seat-badge" id="badge-north">
-          <span class="seat-name" id="name-north">Partner</span>
-          <span class="seat-meta" id="meta-north">8 cards</span>
+        <div class="avatar-seat" id="badge-north">
+          <div class="avatar-circle team-yours" id="avatar-north">P</div>
+          <div class="avatar-tag team-yours">
+            <span class="seat-name" id="name-north">Partner</span>
+            <span class="seat-meta" id="meta-north">8</span>
+          </div>
         </div>
-        <div class="opponent-hand horizontal" id="hand-north"></div>
       </section>
+
+      <!-- TOP-RIGHT: OPPONENT 6-CARD SCORE -->
+      <div class="corner-score corner-right" id="score-chip-opp">
+        <div class="six-card" id="score-card-opp"></div>
+        <span class="corner-lbl">Opp <strong id="hud-score-opp">0</strong></span>
+      </div>
 
       <!-- WEST -->
       <section class="seat seat-west">
-        <div class="seat-badge" id="badge-west">
-          <span class="seat-name" id="name-west">West</span>
-          <span class="seat-meta" id="meta-west">8 cards</span>
+        <div class="avatar-seat" id="badge-west">
+          <div class="avatar-circle team-opp" id="avatar-west">W</div>
+          <div class="avatar-tag team-opp">
+            <span class="seat-name" id="name-west">West</span>
+            <span class="seat-meta" id="meta-west">8</span>
+          </div>
         </div>
-        <div class="opponent-hand vertical" id="hand-west"></div>
       </section>
 
       <!-- CENTER FELT & TRICK AREA -->
       <section class="center-felt" id="center-felt">
         <div id="status-banner" class="status-banner">Welcome to Card 29</div>
 
-        <!-- TACTILE TRUMP CARD WIDGET ON TABLE -->
-        <div id="trump-widget" class="trump-widget hidden" title="Trump status">
-          <div class="trump-card-inner" id="trump-card-inner">
-            <div class="trump-face trump-back">
-              <span class="trump-back-icon">?</span>
-              <span class="trump-back-label" id="trump-back-label">TRUMP</span>
-            </div>
-            <div class="trump-face trump-front" id="trump-front">
-              <span class="trump-front-suit" id="trump-front-suit">♠</span>
-              <span class="trump-front-label" id="trump-front-label">SPADES</span>
-              <span class="trump-rev-badge hidden" id="trump-rev-badge">REV</span>
-            </div>
-          </div>
-          <span class="trump-cta hidden" id="trump-cta">Click to Reveal</span>
-        </div>
-
-        <!-- TRUMP REVEAL / TRICK WIN SPLASH -->
+        <!-- CENTER SPLASH BANNER (7th Card / Double / Single / Pair / Trump Reveal / Trick Win) -->
         <div id="center-splash" class="center-splash hidden"></div>
 
         <!-- TRICK BOARD -->
@@ -156,28 +150,77 @@
         <div id="confetti-layer" class="confetti-layer"></div>
       </section>
 
-      <!-- EAST -->
+      <!-- EAST (+ TRUMP CARD RIGHT BELOW EAST) -->
       <section class="seat seat-east">
-        <div class="seat-badge" id="badge-east">
-          <span class="seat-name" id="name-east">East</span>
-          <span class="seat-meta" id="meta-east">8 cards</span>
+        <div class="avatar-seat" id="badge-east">
+          <div class="avatar-circle team-opp" id="avatar-east">E</div>
+          <div class="avatar-tag team-opp">
+            <span class="seat-name" id="name-east">East</span>
+            <span class="seat-meta" id="meta-east">8</span>
+          </div>
         </div>
-        <div class="opponent-hand vertical" id="hand-east"></div>
+
+        <!-- TACTILE 3D FLIP TRUMP CARD -->
+        <div id="trump-widget" class="trump-widget hidden" title="Trump status">
+          <div class="trump-card-inner" id="trump-card-inner">
+            <div class="trump-face trump-back">
+              <span class="trump-back-icon">?</span>
+              <span class="trump-back-label" id="trump-back-label">TRUMP</span>
+            </div>
+            <div class="trump-face trump-front" id="trump-front">
+              <span class="trump-front-suit" id="trump-front-suit">♠</span>
+              <span class="trump-front-label" id="trump-front-label">SPADES</span>
+              <span class="trump-rev-badge hidden" id="trump-rev-badge">REV</span>
+            </div>
+          </div>
+          <span class="trump-cta hidden" id="trump-cta">Reveal</span>
+        </div>
       </section>
 
       <!-- SOUTH (Active / Local Player) -->
       <section class="seat seat-south">
         <div id="action-bar" class="action-bar hidden"></div>
         <div class="player-hand" id="hand-south"></div>
-        <div class="seat-badge south-badge" id="badge-south">
-          <span class="seat-name" id="name-south">You</span>
-          <span class="seat-meta" id="meta-south">Team 0</span>
+        <div class="south-footer">
+          <button id="btn-last-hand" class="btn small secondary hidden" type="button">Last Hand</button>
+          <div class="seat-badge south-badge" id="badge-south">
+            <span class="seat-name" id="name-south">You</span>
+            <span class="seat-meta" id="meta-south">Team 0</span>
+          </div>
+          <span class="tricks-chip">Tricks <strong id="hud-tricks">0-0</strong></span>
         </div>
       </section>
     </main>
 
     <!-- TOAST FEED -->
     <div id="toast-container" class="toast-container"></div>
+  </div>
+
+  <!-- SETTINGS / MENU MODAL -->
+  <div id="settings-overlay" class="overlay hidden">
+    <div class="modal-card">
+      <h2>⚙ Settings &amp; Menu</h2>
+      <div class="settings-list">
+        <label class="setting-row">
+          <span class="setting-text">
+            <strong>2-Row Card Grid (Mobile)</strong>
+            <small>Shows 8 cards in 2 big rows of 4 instead of an overlapping fan</small>
+          </span>
+          <input type="checkbox" id="opt-grid-hand" checked />
+        </label>
+        <label class="setting-row">
+          <span class="setting-text">
+            <strong>Last-Trick +1 Point (29 Total)</strong>
+            <small>Awards +1 point to the winner of the 8th trick (Host / Local)</small>
+          </span>
+          <input type="checkbox" id="opt-last-trick" />
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-exit-game" class="btn danger" type="button">Exit to Lobby</button>
+        <button id="btn-close-settings" class="btn primary" type="button">Done</button>
+      </div>
+    </div>
   </div>
 
   <!-- MODAL (Last Hand / Round End / Match Over) -->

@@ -12,8 +12,10 @@
   let lastSeventhAnnounceId = null;
   let lastDoubleAnnounceId = null;
   let lastSingleAnnounceId = null;
+  let lastPairAnnounceId = null;
   let splashTimer = null;
   let lastConfettiModal = null;
+  let useGridHand = true;
 
   const $ = (id) => document.getElementById(id);
 
@@ -26,7 +28,7 @@
     setTimeout(() => div.remove(), 3500);
   }
 
-  function showSplash(text, isWin, durationMs = 1900) {
+  function showSplash(text, isWin, durationMs = 2200) {
     const el = $('center-splash');
     el.textContent = text;
     el.className = `center-splash ${isWin ? 'win-splash' : ''}`;
@@ -39,7 +41,7 @@
   function launchConfetti() {
     const layer = $('confetti-layer');
     layer.innerHTML = '';
-    const colors = ['#f5b942', '#4ade80', '#60a5fa', '#f97316', '#f43f5e', '#fde047'];
+    const colors = ['#f5b942', '#4ade80', '#38bdf8', '#f97316', '#f43f5e', '#fde047'];
     for (let i = 0; i < 42; i++) {
       const piece = document.createElement('div');
       piece.className = 'confetti-piece';
@@ -149,91 +151,11 @@
     return el;
   }
 
-  function renderOpponentBacks(container, count) {
-    container.innerHTML = '';
-    for (let i = 0; i < count; i++) {
-      const b = document.createElement('div');
-      b.className = 'card-back';
-      container.appendChild(b);
-    }
-  }
-
-  function renderTrumpWidget(state) {
-    const widget = $('trump-widget');
-    if (!state.trump) {
-      widget.classList.add('hidden');
-      widget.onclick = null;
-      return;
-    }
-
-    widget.classList.remove('hidden');
-    const isHidden = state.trump.hidden;
-    widget.classList.toggle('revealed', !isHidden);
-    widget.classList.toggle('can-reveal', isHidden && state.canOpenTrump);
-
-    $('trump-back-label').textContent = state.trump.seventhCard ? '7TH CARD' : 'TRUMP';
-    $('trump-cta').classList.toggle('hidden', !(isHidden && state.canOpenTrump));
-
-    if (!isHidden) {
-      const front = $('trump-front');
-      const s = state.trump.suite;
-      front.className = `trump-face trump-front ${RED_SUITS.has(s) ? 'red' : ''} ${s === 'J' ? 'no-trump' : ''}`;
-      $('trump-front-suit').textContent = SUIT_SYMBOL[s] || s;
-      $('trump-front-label').textContent = SUIT_NAME[s] || s;
-      $('trump-rev-badge').classList.toggle('hidden', !state.trump.reverse);
-      widget.onclick = null;
-      widget.title = `${SUIT_NAME[s]}${state.trump.reverse ? ' (Reversed)' : ''}`;
-    } else if (state.canOpenTrump) {
-      widget.onclick = () => dispatchAction({ type: 'OPEN_TRUMP' });
-      widget.title = 'Click to reveal Trump';
-    } else {
-      widget.onclick = null;
-      widget.title = 'Trump is hidden';
-    }
-
-    // Trigger center-board splash when 7th-card trump is publicly announced
-    if (state.seventhAnnounceEvent && state.seventhAnnounceEvent.id !== lastSeventhAnnounceId) {
-      lastSeventhAnnounceId = state.seventhAnnounceEvent.id;
-      showSplash(`🔒 ${state.seventhAnnounceEvent.bidderName} chose 7TH-CARD TRUMP!`, false, 2600);
-    }
-
-    // Trigger center-board splash when Double / Redouble / Full Set is called
-    if (state.doubleAnnounceEvent && state.doubleAnnounceEvent.id !== lastDoubleAnnounceId) {
-      lastDoubleAnnounceId = state.doubleAnnounceEvent.id;
-      const ev = state.doubleAnnounceEvent;
-      showSplash(`🔥 ${ev.playerName} called ${ev.label.toUpperCase()} (${ev.stake} PTS)!`, false, 2400);
-    }
-
-    // Trigger center-board splash when Single Hand / Reverse Single Hand is declared
-    if (state.singleAnnounceEvent && state.singleAnnounceEvent.id !== lastSingleAnnounceId) {
-      lastSingleAnnounceId = state.singleAnnounceEvent.id;
-      const ev = state.singleAnnounceEvent;
-      const label = ev.reverse ? 'REVERSE SINGLE HAND' : 'SINGLE HAND';
-      showSplash(`🃏 ${ev.playerName} declared ${label} (3 PTS)!`, false, 2600);
-    }
-
-    // Trigger dramatic reveal splash once per reveal event
-    if (state.trumpRevealEvent && state.trumpRevealEvent.id !== lastRevealEventId) {
-      lastRevealEventId = state.trumpRevealEvent.id;
-      const ev = state.trumpRevealEvent;
-      const sym = ev.suite === 'J' ? '🃏' : SUIT_SYMBOL[ev.suite];
-      const name = SUIT_NAME[ev.suite];
-      showSplash(
-        `${sym} ${ev.playerName} revealed: ${name}${ev.reverse ? ' (REVERSED)' : ''}!`,
-        false,
-        2200
-      );
-    }
-  }
-
-  function renderScoreSixCard(teamIdx, scoreVal) {
-    const cardEl = $(`score-card-${teamIdx}`);
-    const numEl = $(`hud-score-${teamIdx}`);
-    const chipEl = $(`score-chip-${teamIdx}`);
-    const posSuit = teamIdx === 0 ? '♦' : '♥';
-    const negSuit = teamIdx === 0 ? '♠' : '♣';
-    const posName = teamIdx === 0 ? 'Diamonds' : 'Hearts';
-    const negName = teamIdx === 0 ? 'Spades' : 'Clubs';
+  function renderSixCard(cardEl, numEl, chipEl, actualTeam, scoreVal) {
+    const posSuit = actualTeam === 0 ? '♦' : '♥';
+    const negSuit = actualTeam === 0 ? '♠' : '♣';
+    const posName = actualTeam === 0 ? 'Diamonds' : 'Hearts';
+    const negName = actualTeam === 0 ? 'Spades' : 'Clubs';
 
     numEl.textContent = scoreVal > 0 ? `+${scoreVal}` : `${scoreVal}`;
     numEl.style.color = scoreVal > 0 ? '#f87171' : scoreVal < 0 ? '#cbd5e1' : 'var(--muted)';
@@ -241,7 +163,7 @@
 
     if (scoreVal === 0) {
       cardEl.className = 'six-card zero';
-      chipEl.title = `Team ${teamIdx}: 0 (${posName} + / ${negName} -)`;
+      chipEl.title = `Team ${actualTeam}: 0 (${posName} + / ${negName} -)`;
       return;
     }
 
@@ -249,7 +171,7 @@
     const count = Math.min(6, Math.abs(scoreVal));
     const suit = isPos ? posSuit : negSuit;
     cardEl.className = `six-card ${isPos ? 'pos' : 'neg'}`;
-    chipEl.title = `Team ${teamIdx}: ${isPos ? '+' : ''}${scoreVal} (${count} ${isPos ? posName : negName})`;
+    chipEl.title = `Team ${actualTeam}: ${isPos ? '+' : ''}${scoreVal} (${count} ${isPos ? posName : negName})`;
 
     for (let i = 0; i < 6; i++) {
       const pip = document.createElement('span');
@@ -263,43 +185,122 @@
     }
   }
 
+  function renderTrumpAndSplashes(state) {
+    const widget = $('trump-widget');
+    if (!state.trump) {
+      widget.classList.add('hidden');
+      widget.onclick = null;
+    } else {
+      widget.classList.remove('hidden');
+      const isHidden = state.trump.hidden;
+      widget.classList.toggle('revealed', !isHidden);
+      widget.classList.toggle('can-reveal', isHidden && state.canOpenTrump);
+
+      $('trump-back-label').textContent = state.trump.seventhCard ? '7TH CARD' : 'TRUMP';
+      $('trump-cta').classList.toggle('hidden', !(isHidden && state.canOpenTrump));
+
+      if (!isHidden) {
+        const front = $('trump-front');
+        const s = state.trump.suite;
+        front.className = `trump-face trump-front ${RED_SUITS.has(s) ? 'red' : ''} ${s === 'J' ? 'no-trump' : ''}`;
+        $('trump-front-suit').textContent = SUIT_SYMBOL[s] || s;
+        $('trump-front-label').textContent = SUIT_NAME[s] || s;
+        $('trump-rev-badge').classList.toggle('hidden', !state.trump.reverse);
+        widget.onclick = null;
+        widget.title = `${SUIT_NAME[s]}${state.trump.reverse ? ' (Reversed)' : ''}`;
+      } else if (state.canOpenTrump) {
+        widget.onclick = () => dispatchAction({ type: 'OPEN_TRUMP' });
+        widget.title = 'Click to reveal Trump';
+      } else {
+        widget.onclick = null;
+        widget.title = 'Trump is hidden';
+      }
+    }
+
+    if (state.seventhAnnounceEvent && state.seventhAnnounceEvent.id !== lastSeventhAnnounceId) {
+      lastSeventhAnnounceId = state.seventhAnnounceEvent.id;
+      showSplash(`🔒 ${state.seventhAnnounceEvent.bidderName} chose 7TH-CARD TRUMP!`, false, 2600);
+    }
+
+    if (state.doubleAnnounceEvent && state.doubleAnnounceEvent.id !== lastDoubleAnnounceId) {
+      lastDoubleAnnounceId = state.doubleAnnounceEvent.id;
+      const ev = state.doubleAnnounceEvent;
+      showSplash(`🔥 ${ev.playerName} called ${ev.label.toUpperCase()} (${ev.stake} PTS)!`, false, 2400);
+    }
+
+    if (state.singleAnnounceEvent && state.singleAnnounceEvent.id !== lastSingleAnnounceId) {
+      lastSingleAnnounceId = state.singleAnnounceEvent.id;
+      const ev = state.singleAnnounceEvent;
+      const label = ev.reverse ? 'REVERSE SINGLE HAND' : 'SINGLE HAND';
+      showSplash(`🃏 ${ev.playerName} declared ${label} (3 PTS)!`, false, 2600);
+    }
+
+    if (state.pairAnnounceEvent && state.pairAnnounceEvent.id !== lastPairAnnounceId) {
+      lastPairAnnounceId = state.pairAnnounceEvent.id;
+      const ev = state.pairAnnounceEvent;
+      const sym = SUIT_SYMBOL[ev.suite] || ev.suite;
+      const suffix = ev.activeNow ? ` Target: ${ev.target}!` : ' (needs 1 trick)';
+      showSplash(`👑 ${ev.playerName} revealed PAIR (K+Q ${sym})!${suffix}`, false, 2700);
+    }
+
+    if (state.trumpRevealEvent && state.trumpRevealEvent.id !== lastRevealEventId) {
+      lastRevealEventId = state.trumpRevealEvent.id;
+      const ev = state.trumpRevealEvent;
+      const sym = ev.suite === 'J' ? '🃏' : SUIT_SYMBOL[ev.suite];
+      const name = SUIT_NAME[ev.suite];
+      showSplash(`${sym} ${ev.playerName} revealed: ${name}${ev.reverse ? ' (REVERSED)' : ''}!`, false, 2200);
+    }
+  }
+
   function renderState(state) {
     latestState = state;
     $('lobby-screen').classList.add('hidden');
     $('game-screen').classList.remove('hidden');
 
-    // HUD
+    const myTeam = state.seat % 2;
+    const oppTeam = 1 - myTeam;
+
+    // Top meta pills
     $('hud-round').textContent = Math.min(state.currentRound + 1, state.maxRounds);
-    renderScoreSixCard(0, state.score[0]);
-    renderScoreSixCard(1, state.score[1]);
-    if (state.bid > 0) {
-      const bidderName = state.players[state.bidder].name;
-      $('hud-bid').textContent =
-        state.target !== state.bid
-          ? `${state.target} (was ${state.bid} · ${bidderName})`
-          : `${state.bid} (${bidderName})`;
-    } else {
-      $('hud-bid').textContent = '—';
-    }
-    $('hud-stake').textContent = state.singlePlayer !== -1 ? '3x (Single)' : `${state.multiplier}x`;
-    $('hud-points').textContent = `${state.roundPoints[0]} - ${state.roundPoints[1]}`;
-    $('hud-tricks').textContent = `${state.handsWon[0]} - ${state.handsWon[1]}`;
+    $('hud-stake').textContent = state.singlePlayer !== -1 ? '3x' : `${state.multiplier}x`;
 
     const pairPill = $('hud-pair-pill');
     if (state.pairTeam !== -1) {
       pairPill.classList.remove('hidden');
       const active = state.handsWon[state.pairTeam] > 0;
-      $('hud-pair').textContent = `Team ${state.pairTeam}${active ? '' : ' (needs 1 trick)'}`;
+      const teamLabel = state.pairTeam === myTeam ? 'You' : 'Opp';
+      $('hud-pair').textContent = `${teamLabel}${active ? '' : ' (0 trk)'}`;
     } else {
       pairPill.classList.add('hidden');
     }
 
+    // Unified 3-column scoreboard strip
+    $('hud-pts-yours').textContent = state.roundPoints[myTeam];
+    $('hud-pts-opp').textContent = state.roundPoints[oppTeam];
+    if (state.bid > 0 && state.bidder >= 0) {
+      $('hud-bidder').textContent = `Bid: ${state.players[state.bidder].name}`;
+      $('hud-bid').textContent =
+        state.target !== state.bid ? `${state.target} (${state.bid})` : `${state.bid}`;
+    } else {
+      $('hud-bidder').textContent = state.phase === 'BIDDING' ? 'Bidding...' : 'Round';
+      $('hud-bid').textContent = '—';
+    }
+
+    // Corner 6-card match score stacks (Your Team on left, Opponent on right; T0=♦/♠, T1=♥/♣)
+    renderSixCard($('score-card-yours'), $('hud-score-yours'), $('score-chip-yours'), myTeam, state.score[myTeam]);
+    renderSixCard($('score-card-opp'), $('hud-score-opp'), $('score-chip-opp'), oppTeam, state.score[oppTeam]);
+
+    // Sync settings checkbox
+    if (state.settings) {
+      $('opt-last-trick').checked = !!state.settings.lastTrickPoint;
+    }
+
+    $('hud-tricks').textContent = `${state.handsWon[myTeam]}-${state.handsWon[oppTeam]}`;
     $('btn-last-hand').classList.toggle('hidden', !state.canViewLastHand);
 
-    // Tactile Trump Widget
-    renderTrumpWidget(state);
+    renderTrumpAndSplashes(state);
 
-    // Map relative seats: 0 = South (me), +1 = West, +2 = North (partner), +3 = East
+    // Map relative seats
     const relMap = [
       { key: 'south', seat: state.seat },
       { key: 'west', seat: (state.seat + 1) % 4 },
@@ -315,18 +316,20 @@
       const p = state.players[seat];
       $(`name-${key}`).textContent = p.name;
       const isPartnerOut = state.singlePlayer !== -1 && seat === (state.singlePlayer + 2) % 4;
-      const isSideSeat = key === 'west' || key === 'east';
-      $(`meta-${key}`).textContent = isPartnerOut
-        ? 'Out'
-        : isSideSeat
-        ? `T${seat % 2} · ${p.cardCount}`
-        : `Team ${seat % 2} · ${p.cardCount} cards`;
+
+      if (key === 'south') {
+        $(`meta-${key}`).textContent = isPartnerOut ? 'Sitting Out' : `Team ${seat % 2}`;
+      } else {
+        $(`avatar-${key}`).textContent = (p.name || '?').trim().charAt(0).toUpperCase();
+        $(`meta-${key}`).textContent = isPartnerOut ? 'Out' : `${p.cardCount}`;
+      }
 
       const badge = $(`badge-${key}`);
       const isTrickWinner = resolve && resolve.winner === seat;
       badge.classList.toggle('active-turn', !resolve && state.activePlayer === seat);
       badge.classList.toggle('trick-winner-badge', !!isTrickWinner);
 
+      // Per-seat bid bubble during BIDDING
       const seatSection = badge.parentElement;
       let bubble = seatSection.querySelector('.bid-bubble');
       const seatBid = state.phase === 'BIDDING' && state.playerBids ? state.playerBids[seat] : null;
@@ -351,10 +354,6 @@
         trickBoard.classList.add(`sweep-${key}`);
       }
 
-      if (key !== 'south') {
-        renderOpponentBacks($(`hand-${key}`), p.cardCount);
-      }
-
       const slot = $(`slot-${key}`);
       slot.innerHTML = '';
       const played = state.tableCards[seat];
@@ -373,18 +372,16 @@
       showSplash(`★ ${resolve.winnerName} wins the trick!${ptsText}`, true, 1200);
     }
 
-    // Private 7th-card notice (only visible to bidder)
     const notice = $('private-notice');
     if (state.seventhNotice) {
       const c = state.seventhNotice;
       const face = c.face === 'T' ? '10' : c.face;
-      notice.textContent = `🔒 Private 7th-Card Trump: ${face}${SUIT_SYMBOL[c.suite]} (locked until trump is revealed)`;
+      notice.textContent = `🔒 Private 7th-Card Trump: ${face}${SUIT_SYMBOL[c.suite]} (locked)`;
       notice.classList.remove('hidden');
     } else {
       notice.classList.add('hidden');
     }
 
-    // Status banner
     const activeName = state.activePlayer >= 0 ? state.players[state.activePlayer].name : '';
     const isMyTurn = state.activePlayer === state.seat;
     const phaseText = {
@@ -394,7 +391,7 @@
       ASK_DOUBLE: isMyTurn ? `Raise stake to ${state.nextStake} points?` : `${activeName} deciding on ${state.nextStake}x...`,
       PLAY: isMyTurn
         ? state.canOpenTrump
-          ? 'No matching suit — play a card or click the glowing Trump card to reveal!'
+          ? 'Play a card or tap the glowing Trump card to reveal!'
           : 'Your turn — play a card'
         : `Waiting for ${activeName}...`,
       PLAY_SINGLE: isMyTurn ? 'Single Hand — play a card' : `Single Hand: ${activeName}'s turn...`,
@@ -404,9 +401,10 @@
     };
     $('status-banner').textContent = phaseText[state.phase] || '';
 
-    // South hand
+    // South hand (2x4 grid vs 1-row fan)
     const myHand = state.players[state.seat].hand || [];
     const handEl = $('hand-south');
+    handEl.className = `player-hand ${useGridHand ? 'grid-hand' : 'fan-hand'}`;
     handEl.innerHTML = '';
     const inPlay = (state.phase === 'PLAY' || state.phase === 'PLAY_SINGLE') && isMyTurn;
 
@@ -426,15 +424,12 @@
       );
     });
 
-    // Action Bar
     renderActionBar(state, isMyTurn);
 
-    // Local demo seat switcher
     if (mode === 'LOCAL') {
       renderLocalSwitcher(state);
     }
 
-    // Modal (Round End / Match Over)
     if (state.modal) {
       renderStateModal(state);
     } else {
@@ -460,7 +455,6 @@
       const row = document.createElement('div');
       row.className = 'bid-input-row';
 
-      // Quick 1-click bid chips for minBid, minBid+1, minBid+2
       for (let step = 0; step < 3; step++) {
         const val = state.minBid + step;
         if (val > 28) break;
@@ -525,8 +519,7 @@
       };
 
       const renderOrderStep = (chosen) => {
-        bar.innerHTML = `<span class="action-label">${chosen.text} — Pick Order:</span>`;
-
+        bar.innerHTML = `<span class="action-label">${chosen.text} — Order:</span>`;
         const btnNormal = document.createElement('button');
         btnNormal.className = 'btn primary small';
         btnNormal.textContent = '✓ Normal (J High)';
@@ -551,11 +544,11 @@
 
     if (state.phase === 'ASK_SINGLE') {
       bar.classList.remove('hidden');
-      bar.innerHTML = `<span class="action-label">Single Hand (3 pts, win all 8 tricks):</span>`;
+      bar.innerHTML = `<span class="action-label">Single Hand (3 pts):</span>`;
       [
         { mode: 0, text: 'No', cls: 'secondary' },
         { mode: 1, text: 'Single Hand', cls: 'primary' },
-        { mode: 2, text: 'Reverse Single Hand', cls: 'danger' },
+        { mode: 2, text: 'Reverse Single', cls: 'danger' },
       ].forEach((o) => {
         const b = document.createElement('button');
         b.className = `btn ${o.cls} small`;
@@ -569,7 +562,7 @@
     if (state.phase === 'ASK_DOUBLE') {
       bar.classList.remove('hidden');
       const labels = { 2: 'Double', 4: 'Redouble', 6: 'Full Set' };
-      bar.innerHTML = `<span class="action-label">Bid is ${state.bid}. Call ${labels[state.nextStake]} (${state.nextStake} pts)?</span>`;
+      bar.innerHTML = `<span class="action-label">Bid ${state.bid} — ${labels[state.nextStake]} (${state.nextStake} pts)?</span>`;
       const yes = document.createElement('button');
       yes.className = 'btn primary small';
       yes.textContent = `Yes, ${labels[state.nextStake]}`;
@@ -676,15 +669,9 @@
         $('display-room-code').textContent = code;
         renderWaitingSeats(seats, isHost);
       },
-      onLobbyUpdate(seats) {
-        renderWaitingSeats(seats, network.isHost);
-      },
-      onState(state) {
-        renderState(state);
-      },
-      onToast(msg) {
-        showToast(msg);
-      },
+      onLobbyUpdate(seats) { renderWaitingSeats(seats, network.isHost); },
+      onState(state) { renderState(state); },
+      onToast(msg) { showToast(msg); },
       onError(msg) {
         $('btn-create-room').disabled = false;
         $('btn-create-room').textContent = 'Create Online Room';
@@ -693,12 +680,8 @@
         showLobbyError(msg);
         showToast(msg);
       },
-      onHostAction(seat, action) {
-        handleEngineAction(seat, action);
-      },
-      onHostSync(seat) {
-        if (engine) network.sendStateToSeat(seat, engine);
-      },
+      onHostAction(seat, action) { handleEngineAction(seat, action); },
+      onHostSync(seat) { if (engine) network.sendStateToSeat(seat, engine); },
     });
 
     $('btn-create-room').onclick = () => {
@@ -782,6 +765,44 @@
       );
     };
 
+    // Settings Modal
+    $('btn-open-settings').onclick = () => {
+      const isHostOrLocal = mode === 'LOCAL' || (network && network.isHost);
+      $('opt-last-trick').disabled = !isHostOrLocal;
+      $('settings-overlay').classList.remove('hidden');
+    };
+
+    $('btn-close-settings').onclick = () => {
+      $('settings-overlay').classList.add('hidden');
+    };
+
+    $('opt-grid-hand').onchange = (e) => {
+      useGridHand = e.target.checked;
+      if (latestState) renderState(latestState);
+    };
+
+    $('opt-last-trick').onchange = (e) => {
+      if (engine) {
+        engine.settings.lastTrickPoint = e.target.checked;
+        engine.emit(`Last-Trick +1 Point ${e.target.checked ? 'enabled' : 'disabled'}.`);
+      }
+    };
+
+    $('btn-exit-game').onclick = () => {
+      if (engine) engine.clearTimers();
+      if (mode === 'ONLINE' && network) network.destroy();
+      engine = null;
+      latestState = null;
+      mode = null;
+      $('settings-overlay').classList.add('hidden');
+      $('modal-overlay').classList.add('hidden');
+      $('game-screen').classList.add('hidden');
+      $('local-seat-switcher').classList.add('hidden');
+      $('lobby-waiting').classList.add('hidden');
+      $('lobby-setup').classList.remove('hidden');
+      $('lobby-screen').classList.remove('hidden');
+    };
+
     $('btn-last-hand').onclick = () => {
       if (!latestState || !latestState.canViewLastHand) return;
       const overlay = $('modal-overlay');
@@ -802,26 +823,10 @@
       overlay.classList.remove('hidden');
     };
 
-    $('btn-exit-game').onclick = () => {
-      if (engine) engine.clearTimers();
-      if (mode === 'ONLINE' && network) network.destroy();
-      engine = null;
-      latestState = null;
-      mode = null;
-      $('modal-overlay').classList.add('hidden');
-      $('game-screen').classList.add('hidden');
-      $('local-seat-switcher').classList.add('hidden');
-      $('lobby-waiting').classList.add('hidden');
-      $('lobby-setup').classList.remove('hidden');
-      $('lobby-screen').classList.remove('hidden');
-    };
-
-    // Register PWA Service Worker (when served over HTTP/HTTPS)
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    // Mobile / Desktop PWA Install Prompt
     let deferredInstallPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
