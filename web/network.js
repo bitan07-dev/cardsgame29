@@ -23,7 +23,8 @@
       this.isHost = false;
       this.roomCode = null;
       this.mySeat = -1;
-      this.seats = [null, null, null, null]; // { name, clientId }
+      this.seats = [null, null, null, null]; // { name, clientId, prefPartnerClientId }
+      this.lobbySettings = { lastTrickPoint: false, maxRounds: 24, numberOfShuffles: 3 };
       this.joinTimer = null;
       this.retryTimer = null;
       this.joined = false;
@@ -151,13 +152,14 @@
       this.isHost = true;
       this.roomCode = generateId(6);
       this.mySeat = 0;
-      this.seats = [{ name: hostName, clientId: this.clientId }, null, null, null];
+      this.seats = [{ name: hostName, clientId: this.clientId, prefPartnerClientId: null }, null, null, null];
+      this.lobbySettings = { lastTrickPoint: false, maxRounds: 24, numberOfShuffles: 3 };
       this.requestWakeLock();
 
       this.connectBroker((client) => {
         client.subscribe(this.topicHost(), (err) => {
           if (err) return this.cb.onError('Failed to open room channel.');
-          this.cb.onRoomReady(this.roomCode, this.mySeat, this.getSeatList(), true);
+          this.cb.onRoomReady(this.roomCode, this.mySeat, this.getLobbyPayload(), true);
         });
         client.on('message', (_topic, buf) => {
           try { this.handleHostReceive(JSON.parse(buf.toString())); } catch {}
@@ -204,9 +206,15 @@
             this.joined = true;
             this.clearTimers();
             this.mySeat = msg.seat;
-            this.cb.onRoomReady(this.roomCode, this.mySeat, msg.seats, false);
+            if (msg.lobby) this.lobbySettings = msg.lobby.settings || this.lobbySettings;
+            this.cb.onRoomReady(this.roomCode, this.mySeat, msg.lobby, false);
           } else if (msg.type === 'LOBBY_UPDATE') {
-            if (this.joined) this.cb.onLobbyUpdate(msg.seats);
+            if (this.joined && msg.lobby) {
+              const updatedSeat = msg.lobby.seats.findIndex((s) => s && s.clientId === this.clientId);
+              if (updatedSeat !== -1) this.mySeat = updatedSeat;
+              this.lobbySettings = msg.lobby.settings || this.lobbySettings;
+              this.cb.onLobbyUpdate(msg.lobby, this.mySeat);
+            }
           } else if (msg.type === 'STATE') {
             this.cb.onState(msg.state);
           } else if (msg.type === 'TOAST') {
@@ -228,7 +236,7 @@
       if (msg.type === 'JOIN') {
         const existing = this.findSeatByClientId(msg.clientId);
         if (existing !== -1) {
-          this.publish(this.topicClient(msg.clientId), { type: 'JOIN_OK', seat: existing, seats: this.getSeatList() });
+          this.publish(this.topicClient(msg.clientId), { type: 'JOIN_OK', seat: existing, lobby: this.getLobbyPayload() });
           if (this.cb.onHostSync) this.cb.onHostSync(existing);
           return;
         }
@@ -237,28 +245,71 @@
           this.publish(this.topicClient(msg.clientId), { type: 'ERROR', message: 'Room is full (4/4 players).' });
           return;
         }
-        this.seats[openSeat] = { name: msg.name || `Player ${openSeat + 1}`, clientId: msg.clientId };
-        this.publish(this.topicClient(msg.clientId), { type: 'JOIN_OK', seat: openSeat, seats: this.getSeatList() });
+        this.seats[openSeat] = { name: msg.name || `Player ${openSeat + 1}`, clientId: msg.clientId, prefPartnerClientId: null };
+        this.publish(this.topicClient(msg.clientId), { type: 'JOIN_OK', seat: openSeat, lobby: this.getLobbyPayload() });
         this.broadcastLobby();
-        this.cb.onLobbyUpdate(this.getSeatList());
+        this.cb.onLobbyUpdate(this.getLobbyPayload(), this.mySeat);
       } else if (msg.type === 'SYNC') {
         const seat = this.findSeatByClientId(msg.clientId);
         if (seat !== -1 && this.cb.onHostSync) {
           this.cb.onHostSync(seat);
         }
+      } else if (msg.type === 'PREF_PARTNER') {
+        const seat = this.findSeatByClientId(msg.clientId);
+        if (seat !== -1 && this.seats[seat]) {
+          const targetCid = msg.targetClientId || null;
+          const validTarget = targetCid && targetCid !== msg.clientId && this.findSeatByClientId(targetCid) !== -1;
+          const nextCid = validTarget && this.seats[seat].prefPartnerClientId !== targetCid ? targetCid : null;
+          this.seats[seat].prefPartnerClientId = nextCid;
+          this.broadcastLobby();
+          this.cb.onLobbyUpdate(this.getLobbyPayload(), this.mySeat);
+        }
       } else if (msg.type === 'LEAVE') {
         const seat = this.findSeatByClientId(msg.clientId);
         if (seat > 0) {
+          const leftCid = this.seats[seat]?.clientId;
           const leftName = this.seats[seat]?.name || `Seat ${seat + 1}`;
           this.seats[seat] = null;
+          for (const s of this.seats) {
+            if (s && s.prefPartnerClientId === leftCid) s.prefPartnerClientId = null;
+          }
           this.broadcastLobby();
-          this.cb.onLobbyUpdate(this.getSeatList());
+          this.cb.onLobbyUpdate(this.getLobbyPayload(), this.mySeat);
           this.cb.onToast(`${leftName} left the room.`);
         }
       } else if (msg.type === 'ACTION') {
         const seat = this.findSeatByClientId(msg.clientId);
         if (seat !== -1) this.cb.onHostAction(seat, msg.action);
       }
+    }
+
+    requestPartner(targetClientId) {
+      if (this.isHost) {
+        if (this.seats[0]) {
+          const next = this.seats[0].prefPartnerClientId === targetClientId ? null : targetClientId;
+          this.seats[0].prefPartnerClientId = next;
+          this.broadcastLobby();
+          this.cb.onLobbyUpdate(this.getLobbyPayload(), this.mySeat);
+        }
+      } else {
+        this.publish(this.topicHost(), { type: 'PREF_PARTNER', clientId: this.clientId, targetClientId });
+      }
+    }
+
+    hostSetPartner(seatIdx) {
+      if (!this.isHost || seatIdx === 0 || seatIdx === 2 || seatIdx < 1 || seatIdx > 3) return;
+      const tmp = this.seats[2];
+      this.seats[2] = this.seats[seatIdx];
+      this.seats[seatIdx] = tmp;
+      this.broadcastLobby();
+      this.cb.onLobbyUpdate(this.getLobbyPayload(), this.mySeat);
+    }
+
+    hostUpdateSettings(partial) {
+      if (!this.isHost) return;
+      this.lobbySettings = { ...this.lobbySettings, ...partial };
+      this.broadcastLobby();
+      this.cb.onLobbyUpdate(this.getLobbyPayload(), this.mySeat);
     }
 
     findSeatByClientId(cid) {
@@ -269,8 +320,25 @@
       return this.seats.map((s) => (s ? s.name : null));
     }
 
+    getLobbyPayload() {
+      return {
+        seats: this.seats.map((s, idx) => {
+          if (!s) return null;
+          const prefSeat = s.prefPartnerClientId ? this.findSeatByClientId(s.prefPartnerClientId) : -1;
+          return {
+            name: s.name,
+            clientId: s.clientId,
+            isHost: idx === 0,
+            prefPartnerClientId: prefSeat !== -1 ? s.prefPartnerClientId : null,
+            prefPartnerName: prefSeat !== -1 ? this.seats[prefSeat].name : null,
+          };
+        }),
+        settings: { ...this.lobbySettings },
+      };
+    }
+
     broadcastLobby() {
-      this.publish(this.topicAll(), { type: 'LOBBY_UPDATE', seats: this.getSeatList() });
+      this.publish(this.topicAll(), { type: 'LOBBY_UPDATE', lobby: this.getLobbyPayload() });
     }
 
     sendStateToSeat(seat, engine) {

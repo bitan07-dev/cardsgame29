@@ -66,20 +66,92 @@
     $('lobby-error').classList.add('hidden');
   }
 
-  function renderWaitingSeats(seatNames, isHost) {
+  function renderWaitingSeats(lobby, isHost) {
+    const seats = lobby && Array.isArray(lobby.seats) ? lobby.seats : [null, null, null, null];
+    const settings = (lobby && lobby.settings) || { lastTrickPoint: false, maxRounds: 24, numberOfShuffles: 3 };
+    const mySeatObj = seats.find((s) => s && network && s.clientId === network.clientId) || null;
+    const myPrefCid = mySeatObj ? mySeatObj.prefPartnerClientId : null;
+
     const list = $('seat-list');
     list.innerHTML = '';
     let count = 0;
-    seatNames.forEach((name, i) => {
-      if (name) count++;
+    seats.forEach((s, i) => {
+      if (s) count++;
       const li = document.createElement('li');
       const team = i % 2;
-      li.innerHTML = `
-        <span>Seat ${i + 1}: <strong>${name || 'Waiting...'}</strong></span>
-        <span class="team-tag t${team}">Team ${team}</span>
-      `;
+      const teamLabel = team === 0 ? 'T0 ♦♠' : 'T1 ♥♣';
+
+      const infoCol = document.createElement('div');
+      infoCol.className = 'seat-info-col';
+
+      const nameLine = document.createElement('div');
+      nameLine.className = 'seat-name-line';
+      const isMe = s && network && s.clientId === network.clientId;
+      const tags = [];
+      if (s && s.isHost) tags.push('Host');
+      if (isMe) tags.push('You');
+      const suffix = tags.length ? ` (${tags.join(', ')})` : '';
+      nameLine.innerHTML = `<span>S${i + 1}:</span> <strong>${s ? s.name : 'Waiting...'}</strong><span class="muted">${suffix}</span>`;
+      infoCol.appendChild(nameLine);
+
+      if (s && s.prefPartnerName) {
+        const prefNote = document.createElement('span');
+        prefNote.className = 'seat-pref-note';
+        prefNote.textContent = `🤝 Wants teammate: ${s.prefPartnerName}`;
+        infoCol.appendChild(prefNote);
+      }
+
+      const actionsCol = document.createElement('div');
+      actionsCol.className = 'seat-actions-col';
+
+      if (s && !isMe) {
+        if (isHost) {
+          if (i === 2) {
+            const pill = document.createElement('span');
+            pill.className = 'partner-pill';
+            pill.textContent = '★ Partner';
+            actionsCol.appendChild(pill);
+          } else {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'seat-mini-btn host-pick';
+            btn.textContent = 'Set Partner';
+            btn.onclick = () => network.hostSetPartner(i);
+            actionsCol.appendChild(btn);
+          }
+        } else {
+          const isWanted = myPrefCid === s.clientId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `seat-mini-btn ${isWanted ? 'active' : ''}`;
+          btn.textContent = isWanted ? '✓ Wanted' : '🤝 Want';
+          btn.onclick = () => network.requestPartner(s.clientId);
+          actionsCol.appendChild(btn);
+        }
+      }
+
+      const teamTag = document.createElement('span');
+      teamTag.className = `team-tag t${team}`;
+      teamTag.textContent = teamLabel;
+      actionsCol.appendChild(teamTag);
+
+      li.appendChild(infoCol);
+      li.appendChild(actionsCol);
       list.appendChild(li);
     });
+
+    // Sync pre-game match settings panel
+    const lMax = $('lobby-max-rounds');
+    const lShuf = $('lobby-shuffles');
+    const lLast = $('lobby-last-trick');
+    if (lMax && document.activeElement !== lMax) lMax.value = settings.maxRounds;
+    if (lShuf && document.activeElement !== lShuf) lShuf.value = settings.numberOfShuffles;
+    if (lLast) lLast.checked = !!settings.lastTrickPoint;
+    if (lMax) lMax.disabled = !isHost;
+    if (lShuf) lShuf.disabled = !isHost;
+    if (lLast) lLast.disabled = !isHost;
+    const hint = $('lobby-settings-hint');
+    if (hint) hint.textContent = isHost ? 'Host can edit' : 'Set by Host';
 
     const startBtn = $('btn-start-online');
     const status = $('waiting-status');
@@ -87,10 +159,13 @@
       startBtn.classList.remove('hidden');
       startBtn.disabled = count < 4;
       startBtn.textContent = `Start Match (${count}/4)`;
-      status.textContent = count < 4 ? 'Waiting for all 4 players...' : 'All 4 players connected!';
+      status.textContent =
+        count < 4
+          ? 'Waiting for all 4 players... Tap Set Partner to choose your teammate.'
+          : 'All 4 players ready! Finalize teams & settings, then Start.';
     } else {
       startBtn.classList.add('hidden');
-      status.textContent = `Connected (${count}/4). Waiting for host to start...`;
+      status.textContent = `Connected (${count}/4). Pick a preferred teammate — host makes the final call.`;
     }
   }
 
@@ -674,7 +749,7 @@
 
   window.addEventListener('DOMContentLoaded', () => {
     network = new RoomNetwork({
-      onRoomReady(code, seat, seats, isHost) {
+      onRoomReady(code, seat, lobby, isHost) {
         clearLobbyError();
         $('btn-create-room').disabled = false;
         $('btn-create-room').textContent = 'Create Online Room';
@@ -684,9 +759,12 @@
         $('lobby-setup').classList.add('hidden');
         $('lobby-waiting').classList.remove('hidden');
         $('display-room-code').textContent = code;
-        renderWaitingSeats(seats, isHost);
+        renderWaitingSeats(lobby, isHost);
       },
-      onLobbyUpdate(seats) { renderWaitingSeats(seats, network.isHost); },
+      onLobbyUpdate(lobby, updatedSeat) {
+        if (typeof updatedSeat === 'number' && updatedSeat >= 0) mySeat = updatedSeat;
+        renderWaitingSeats(lobby, network.isHost);
+      },
       onState(state) { renderState(state); },
       onToast(msg) { showToast(msg); },
       onError(msg) {
@@ -749,6 +827,24 @@
       $('lobby-setup').classList.remove('hidden');
     };
 
+    $('lobby-max-rounds').onchange = (e) => {
+      const parsed = parseInt(e.target.value, 10);
+      const val = Number.isNaN(parsed) ? 24 : Math.min(100, Math.max(1, parsed));
+      e.target.value = val;
+      network.hostUpdateSettings({ maxRounds: val });
+    };
+
+    $('lobby-shuffles').onchange = (e) => {
+      const parsed = parseInt(e.target.value, 10);
+      const val = Number.isNaN(parsed) ? 3 : Math.min(20, Math.max(0, parsed));
+      e.target.value = val;
+      network.hostUpdateSettings({ numberOfShuffles: val });
+    };
+
+    $('lobby-last-trick').onchange = (e) => {
+      network.hostUpdateSettings({ lastTrickPoint: e.target.checked });
+    };
+
     $('btn-start-online').onclick = () => {
       const names = network.getSeatList();
       if (names.some((n) => !n)) return;
@@ -756,7 +852,8 @@
         engine = new Card29Engine(
           names,
           (eng) => network.broadcastStates(eng),
-          (msg) => network.broadcastToast(msg)
+          (msg) => network.broadcastToast(msg),
+          network.lobbySettings
         );
       });
     };

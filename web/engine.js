@@ -84,13 +84,15 @@
   }
 
   class Card29Engine {
-    constructor(playerNames, onUpdate, onToast) {
+    constructor(playerNames, onUpdate, onToast, options = {}) {
       this.players = playerNames.map((name, i) => ({ index: i, name, hand: [] }));
       this.onUpdate = onUpdate || (() => {});
       this.onToast = onToast || (() => {});
-      this.maxRounds = 24;
-      this.numberOfShuffles = 3;
-      this.settings = { lastTrickPoint: false };
+      const parsedRounds = parseInt(options.maxRounds, 10);
+      this.maxRounds = Number.isNaN(parsedRounds) ? 24 : Math.min(100, Math.max(1, parsedRounds));
+      const parsedShuffles = parseInt(options.numberOfShuffles, 10);
+      this.numberOfShuffles = Number.isNaN(parsedShuffles) ? 3 : Math.min(20, Math.max(0, parsedShuffles));
+      this.settings = { lastTrickPoint: !!options.lastTrickPoint };
       this.resolveTimer = null;
       this.startGame();
     }

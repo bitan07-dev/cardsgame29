@@ -56,6 +56,27 @@
 
         <ul id="seat-list" class="seat-list"></ul>
 
+        <div class="lobby-settings" id="lobby-settings-panel">
+          <div class="lobby-settings-head">
+            <span>⚙ Match Settings</span>
+            <small id="lobby-settings-hint">Host decides</small>
+          </div>
+          <div class="lobby-settings-grid">
+            <label class="lobby-opt">
+              <span>Max Rounds</span>
+              <input type="number" id="lobby-max-rounds" min="1" max="100" step="1" value="24" />
+            </label>
+            <label class="lobby-opt">
+              <span>Shuffles</span>
+              <input type="number" id="lobby-shuffles" min="0" max="20" step="1" value="3" />
+            </label>
+            <label class="lobby-opt lobby-opt-check">
+              <span>Last-Trick +1</span>
+              <input type="checkbox" id="lobby-last-trick" />
+            </label>
+          </div>
+        </div>
+
         <div class="waiting-footer">
           <button id="btn-start-online" class="btn primary hidden" disabled>Start Match (4/4)</button>
           <p id="waiting-status" class="muted">Waiting for players to join...</p>
