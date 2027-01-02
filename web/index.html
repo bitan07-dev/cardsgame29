@@ -72,9 +72,17 @@
       <div class="hud-group">
         <div class="pill">Round <strong id="hud-round">1</strong>/24</div>
         <div class="pill score-pill">
-          <span class="team0">T0: <strong id="hud-score-0">0</strong></span>
-          <span class="sep">:</span>
-          <span class="team1">T1: <strong id="hud-score-1">0</strong></span>
+          <div class="team-score-chip team0" id="score-chip-0" title="Team 0: Diamonds (+) / Spades (-)">
+            <span class="team-lbl">T0</span>
+            <div class="six-card" id="score-card-0"></div>
+            <strong class="score-num" id="hud-score-0">0</strong>
+          </div>
+          <span class="sep">|</span>
+          <div class="team-score-chip team1" id="score-chip-1" title="Team 1: Hearts (+) / Clubs (-)">
+            <span class="team-lbl">T1</span>
+            <div class="six-card" id="score-card-1"></div>
+            <strong class="score-num" id="hud-score-1">0</strong>
+          </div>
         </div>
       </div>
 

@@ -226,6 +226,43 @@
     }
   }
 
+  function renderScoreSixCard(teamIdx, scoreVal) {
+    const cardEl = $(`score-card-${teamIdx}`);
+    const numEl = $(`hud-score-${teamIdx}`);
+    const chipEl = $(`score-chip-${teamIdx}`);
+    const posSuit = teamIdx === 0 ? '♦' : '♥';
+    const negSuit = teamIdx === 0 ? '♠' : '♣';
+    const posName = teamIdx === 0 ? 'Diamonds' : 'Hearts';
+    const negName = teamIdx === 0 ? 'Spades' : 'Clubs';
+
+    numEl.textContent = scoreVal > 0 ? `+${scoreVal}` : `${scoreVal}`;
+    numEl.style.color = scoreVal > 0 ? '#f87171' : scoreVal < 0 ? '#cbd5e1' : 'var(--muted)';
+    cardEl.innerHTML = '';
+
+    if (scoreVal === 0) {
+      cardEl.className = 'six-card zero';
+      chipEl.title = `Team ${teamIdx}: 0 (${posName} + / ${negName} -)`;
+      return;
+    }
+
+    const isPos = scoreVal > 0;
+    const count = Math.min(6, Math.abs(scoreVal));
+    const suit = isPos ? posSuit : negSuit;
+    cardEl.className = `six-card ${isPos ? 'pos' : 'neg'}`;
+    chipEl.title = `Team ${teamIdx}: ${isPos ? '+' : ''}${scoreVal} (${count} ${isPos ? posName : negName})`;
+
+    for (let i = 0; i < 6; i++) {
+      const pip = document.createElement('span');
+      if (i < count) {
+        pip.className = `pip ${isPos ? 'red' : 'black'}`;
+        pip.textContent = suit;
+      } else {
+        pip.className = 'pip hidden-pip';
+      }
+      cardEl.appendChild(pip);
+    }
+  }
+
   function renderState(state) {
     latestState = state;
     $('lobby-screen').classList.add('hidden');
@@ -233,8 +270,8 @@
 
     // HUD
     $('hud-round').textContent = Math.min(state.currentRound + 1, state.maxRounds);
-    $('hud-score-0').textContent = state.score[0];
-    $('hud-score-1').textContent = state.score[1];
+    renderScoreSixCard(0, state.score[0]);
+    renderScoreSixCard(1, state.score[1]);
     if (state.bid > 0) {
       const bidderName = state.players[state.bidder].name;
       $('hud-bid').textContent =

@@ -317,9 +317,79 @@ input[type="text"]:focus {
   font-size: 13px;
 }
 
-.score-pill .team0 { color: var(--team0); }
-.score-pill .team1 { color: var(--team1); }
-.score-pill .sep { margin: 0 5px; color: var(--muted); }
+.score-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+}
+
+.team-score-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.team-score-chip.team0 .team-lbl { color: var(--team0); font-weight: 700; font-size: 12px; }
+.team-score-chip.team1 .team-lbl { color: var(--team1); font-weight: 700; font-size: 12px; }
+.score-pill .sep { color: rgba(255, 255, 255, 0.22); }
+.score-num { font-size: 12px; min-width: 18px; text-align: left; }
+
+/* AUTHENTIC 6-CARD SCORE TRACKER */
+.six-card {
+  width: 28px;
+  height: 38px;
+  border-radius: 5px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  align-items: center;
+  justify-items: center;
+  padding: 3px 2px;
+  position: relative;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.six-card.zero {
+  background: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%);
+  border-color: rgba(245, 185, 66, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.six-card.zero::after {
+  content: "6";
+  font-size: 12px;
+  font-weight: 800;
+  color: rgba(245, 185, 66, 0.7);
+}
+
+.six-card.pos {
+  border-color: #f87171;
+}
+
+.six-card.neg {
+  border-color: #94a3b8;
+}
+
+.six-card .pip {
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 800;
+}
+
+.six-card .pip.red { color: var(--red-suit); }
+.six-card .pip.black { color: var(--black-suit); }
+.six-card .pip.hidden-pip {
+  color: transparent;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.14);
+}
 
 .pair-pill {
   border-color: rgba(245, 185, 66, 0.55);
