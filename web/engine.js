@@ -173,6 +173,7 @@
       this.trickResolveInfo = null;
       this.trumpRevealEvent = null;
       this.seventhAnnounceEvent = null;
+      this.doubleAnnounceEvent = null;
       this.modal = null;
 
       if (this.players.some((p) => isInvalidHand(p.hand))) {
@@ -360,16 +361,21 @@
       const labels = { 2: 'Double', 4: 'Redouble', 6: 'Full Set' };
       if (accepted) {
         this.multiplier = stage.stake;
+        this.doubleAnnounceEvent = {
+          id: Date.now() + stage.stake,
+          playerName: this.players[seat].name,
+          label: labels[stage.stake],
+          stake: stage.stake,
+        };
         this.doubleStage++;
         this.doubleSeatPos = 0;
         if (this.doubleStage >= this.doubleQueue.length) {
-          this.onToast(`${this.players[seat].name} called ${labels[stage.stake]} (${stage.stake} pts)!`);
           this.dealRemainingAndCheckSingle();
           return;
         }
         this.nextStake = this.doubleQueue[this.doubleStage].stake;
         this.activePlayer = this.doubleQueue[this.doubleStage].seats[0];
-        this.emit(`${this.players[seat].name} called ${labels[stage.stake]} (${stage.stake} pts)!`);
+        this.emit();
       } else {
         this.doubleSeatPos++;
         if (this.doubleSeatPos < stage.seats.length) {
@@ -802,6 +808,7 @@
         trickResolveInfo: this.trickResolveInfo,
         trumpRevealEvent: this.trumpRevealEvent,
         seventhAnnounceEvent: this.seventhAnnounceEvent,
+        doubleAnnounceEvent: this.doubleAnnounceEvent,
         trump: this.trump
           ? {
               hidden: this.trump.hidden,

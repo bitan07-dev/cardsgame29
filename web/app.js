@@ -10,6 +10,7 @@
   let latestState = null;
   let lastRevealEventId = null;
   let lastSeventhAnnounceId = null;
+  let lastDoubleAnnounceId = null;
   let splashTimer = null;
   let lastConfettiModal = null;
 
@@ -193,6 +194,13 @@
     if (state.seventhAnnounceEvent && state.seventhAnnounceEvent.id !== lastSeventhAnnounceId) {
       lastSeventhAnnounceId = state.seventhAnnounceEvent.id;
       showSplash(`🔒 ${state.seventhAnnounceEvent.bidderName} chose 7TH-CARD TRUMP!`, false, 2600);
+    }
+
+    // Trigger center-board splash when Double / Redouble / Full Set is called
+    if (state.doubleAnnounceEvent && state.doubleAnnounceEvent.id !== lastDoubleAnnounceId) {
+      lastDoubleAnnounceId = state.doubleAnnounceEvent.id;
+      const ev = state.doubleAnnounceEvent;
+      showSplash(`🔥 ${ev.playerName} called ${ev.label.toUpperCase()} (${ev.stake} PTS)!`, false, 2400);
     }
 
     // Trigger dramatic reveal splash once per reveal event
