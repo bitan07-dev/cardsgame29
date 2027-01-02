@@ -107,11 +107,12 @@
       this.emit(msg);
     }
 
-    replacePlayer(seat, newName) {
+    replacePlayer(seat, newName, isReturning = false) {
       if (seat < 0 || seat >= 4 || !this.players[seat]) return;
       this.players[seat].name = newName || `Player ${seat + 1}`;
       this.players[seat].disconnected = false;
-      this.emit(`${this.players[seat].name} joined and took over Seat ${seat + 1}!`);
+      const verb = isReturning ? 'rejoined' : 'joined and took over';
+      this.emit(`${this.players[seat].name} ${verb} Seat ${seat + 1}!`);
     }
 
     clearTimers() {

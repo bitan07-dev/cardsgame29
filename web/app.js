@@ -20,6 +20,39 @@
   let hostLeftRemaining = 0;
 
   const $ = (id) => document.getElementById(id);
+  const LAST_ROOM_KEY = 'card29_last_room';
+
+  function saveLastRoom(roomCode, playerName) {
+    try {
+      localStorage.setItem(LAST_ROOM_KEY, JSON.stringify({ roomCode, playerName }));
+    } catch {}
+  }
+
+  function loadLastRoom() {
+    try {
+      const raw = localStorage.getItem(LAST_ROOM_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearLastRoom() {
+    try { localStorage.removeItem(LAST_ROOM_KEY); } catch {}
+    refreshRejoinButton();
+  }
+
+  function refreshRejoinButton() {
+    const btn = $('btn-rejoin-room');
+    if (!btn) return;
+    const saved = loadLastRoom();
+    if (saved && saved.roomCode) {
+      btn.textContent = `↩ Rejoin Room (${saved.roomCode})`;
+      btn.classList.remove('hidden');
+    } else {
+      btn.classList.add('hidden');
+    }
+  }
 
   async function copyRoomCodeText(code) {
     try {
@@ -35,8 +68,9 @@
     showToast('Room code copied!');
   }
 
-  function exitToLobby(noticeText) {
+  function exitToLobby(noticeText, clearSaved = false) {
     clearHostLeftCountdown(false);
+    if (clearSaved) clearLastRoom();
     if (engine) engine.clearTimers();
     if (mode === 'ONLINE' && network) network.destroy();
     engine = null;
@@ -51,6 +85,7 @@
     $('lobby-waiting').classList.add('hidden');
     $('lobby-setup').classList.remove('hidden');
     $('lobby-screen').classList.remove('hidden');
+    refreshRejoinButton();
     if (noticeText) {
       showLobbyError(noticeText);
       showToast(noticeText);
@@ -123,7 +158,7 @@
     hostLeftTimer = setInterval(() => {
       hostLeftRemaining--;
       if (hostLeftRemaining <= 0) {
-        exitToLobby('Host left — match ended after 1 minute.');
+        exitToLobby('Host left — match ended after 1 minute.', true);
       } else {
         updateBanners();
       }
@@ -868,7 +903,14 @@
         $('btn-create-room').textContent = 'Create Online Room';
         $('btn-join-room').disabled = false;
         $('btn-join-room').textContent = 'Join';
+        $('btn-rejoin-room').disabled = false;
         mySeat = seat;
+        if (isHost) {
+          clearLastRoom();
+        } else {
+          const name = $('player-name').value.trim() || (lobby && lobby.seats[seat] && lobby.seats[seat].name) || 'Player';
+          saveLastRoom(code, name);
+        }
         $('lobby-setup').classList.add('hidden');
         $('lobby-waiting').classList.remove('hidden');
         $('display-room-code').textContent = code;
@@ -885,6 +927,8 @@
         $('btn-create-room').textContent = 'Create Online Room';
         $('btn-join-room').disabled = false;
         $('btn-join-room').textContent = 'Join';
+        $('btn-rejoin-room').disabled = false;
+        refreshRejoinButton();
         showLobbyError(msg);
         showToast(msg);
       },
@@ -899,13 +943,14 @@
           network.broadcastToast(`${leftName} left the room.`);
         }
       },
-      onSeatFilled(seat, newName) {
+      onSeatFilled(seat, newName, isReturning) {
         if (engine) {
-          engine.replacePlayer(seat, newName);
+          engine.replacePlayer(seat, newName, isReturning);
         }
       },
     });
 
+    refreshRejoinButton();
     // Preload MQTT SDK in background after initial paint so Create/Join is instant
     setTimeout(() => network.preloadMqtt(), 150);
 
@@ -931,6 +976,20 @@
       network.joinRoom(code, name);
     };
 
+    $('btn-rejoin-room').onclick = () => {
+      const saved = loadLastRoom();
+      if (!saved || !saved.roomCode) return;
+      clearLobbyError();
+      clearHostLeftCountdown(false);
+      const name = $('player-name').value.trim() || saved.playerName || 'Player';
+      if (!$('player-name').value.trim() && saved.playerName) $('player-name').value = saved.playerName;
+      $('room-code-input').value = saved.roomCode;
+      $('btn-rejoin-room').disabled = true;
+      $('btn-rejoin-room').textContent = 'Rejoining...';
+      mode = 'ONLINE';
+      network.joinRoom(saved.roomCode, name);
+    };
+
     $('btn-copy-code').onclick = async () => {
       const code = $('display-room-code').textContent.trim();
       const btn = $('btn-copy-code');
@@ -948,6 +1007,7 @@
       network.destroy();
       $('lobby-waiting').classList.add('hidden');
       $('lobby-setup').classList.remove('hidden');
+      refreshRejoinButton();
     };
 
     $('lobby-max-rounds').onchange = (e) => {

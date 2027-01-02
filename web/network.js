@@ -29,6 +29,7 @@
       this.roomCode = null;
       this.mySeat = -1;
       this.seats = [null, null, null, null]; // { name, clientId, prefPartnerClientId, lastSeen }
+      this.vacatedSeatByClientId = {};
       this.lobbySettings = { lastTrickPoint: false, maxRounds: 24, numberOfShuffles: 3 };
       this.joinTimer = null;
       this.retryTimer = null;
@@ -297,6 +298,7 @@
       this.mySeat = 0;
       const now = Date.now();
       this.seats = [{ name: hostName, clientId: this.clientId, prefPartnerClientId: null, lastSeen: now }, null, null, null];
+      this.vacatedSeatByClientId = {};
       this.lobbySettings = { lastTrickPoint: false, maxRounds: 24, numberOfShuffles: 3 };
       this.requestWakeLock();
 
@@ -394,6 +396,7 @@
       if (seat <= 0 || !this.seats[seat]) return;
       const leftCid = this.seats[seat].clientId;
       const leftName = this.seats[seat].name || `Seat ${seat + 1}`;
+      this.vacatedSeatByClientId[leftCid] = seat;
       this.seats[seat] = null;
       for (const s of this.seats) {
         if (s && s.prefPartnerClientId === leftCid) s.prefPartnerClientId = null;
@@ -424,17 +427,27 @@
           if (this.cb.onHostSync) this.cb.onHostSync(existing);
           return;
         }
-        const openSeat = this.seats.findIndex((s) => s === null);
+        const prevSeat = Object.prototype.hasOwnProperty.call(this.vacatedSeatByClientId, msg.clientId)
+          ? this.vacatedSeatByClientId[msg.clientId]
+          : -1;
+        let openSeat = prevSeat > 0 && this.seats[prevSeat] === null ? prevSeat : this.seats.findIndex((s) => s === null);
         if (openSeat === -1) {
-          this.publish(this.topicClient(msg.clientId), { type: 'ERROR', message: 'Room is full (4/4 players).' });
+          const errMsg = prevSeat !== -1
+            ? 'Lobby is locked (4/4). Another player took your seat — wait until someone leaves.'
+            : 'Lobby is locked (4/4 players). Wait until someone leaves.';
+          this.publish(this.topicClient(msg.clientId), { type: 'ERROR', message: errMsg });
           return;
+        }
+        const isReturning = prevSeat === openSeat;
+        for (const cid of Object.keys(this.vacatedSeatByClientId)) {
+          if (this.vacatedSeatByClientId[cid] === openSeat) delete this.vacatedSeatByClientId[cid];
         }
         const newName = msg.name || `Player ${openSeat + 1}`;
         this.seats[openSeat] = { name: newName, clientId: msg.clientId, prefPartnerClientId: null, lastSeen: now };
         this.publish(this.topicClient(msg.clientId), { type: 'JOIN_OK', seat: openSeat, lobby: this.getLobbyPayload() });
         this.broadcastLobby();
         this.cb.onLobbyUpdate(this.getLobbyPayload(), this.mySeat);
-        if (this.cb.onSeatFilled) this.cb.onSeatFilled(openSeat, newName);
+        if (this.cb.onSeatFilled) this.cb.onSeatFilled(openSeat, newName, isReturning);
       } else if (msg.type === 'SYNC') {
         const seat = this.findSeatByClientId(msg.clientId);
         if (seat !== -1 && this.cb.onHostSync) {
